@@ -115,7 +115,7 @@ The 37 files added for these scripts (26.9 MB in total, 0.48-0.82 MB each) are l
 | `ULA_glworia_repro_mlz1000_rs0.3_y0.3_..._0` | no paper figure or number (second r_s^ULA case of the scratch ULA PE notebook, kept for the r_s^ULA resolvability discussion) |
 | `ULANFW_glworia_repro_mlz1000_rs0.5_y0.3_..._0`, `ULA_glworia_repro_mlz1000_rs0.5_y0.3_..._injULANFW_0` | Paper II text, soliton in a cored NFW envelope: ln B = ln Z(ULANFW) - ln Z(ULA) = -8088.05 - (-8087.41) = -0.6 |
 | `NFW_glworia_repro_mlz{3,10,30,100,300,1000}_kappa8_y0.3_..._0` | mass_scan_grid_noCIS, lens_posteriors_2x2 (a), tab:dm_constraints |
-| `SIDM_glworia_repro_mlz{3,10,30,100,300,1000}_xi{0,1}_y0.3_..._0` | mass_scan_grid_noCIS (xi0), lens_posteriors_2x2 (b) (xi0), Paper II text (xi1) |
+| `SIDM_glworia_repro_mlz{3,10,30,100,300,1000}_xi{0,1}_y0.3_..._0` | mass_scan_grid_noCIS (xi0), lens_posteriors_2x2 (b) (xi0), tab:dm_constraints (xi0, M_Lz = 100), Paper II text (xi1) |
 | `{NONE,PBH}_glworia_repro_mlz100_y0.3_..._injSIDMxi{0,1}_0`, `NFW_..._mlz100_kappa8_..._injSIDMxi{0,1}_0`, `SIDM_..._mlz100_xi{0,1}_..._injSIDMxi{0,1}_0` | tab:sidm_mc |
 
 `...` stands for `high_mlzprior0.1-2000.0_log-uniform_wtabv4x4lal`. The CIS and PBH scans
@@ -171,7 +171,7 @@ srun -p test -c 4 --mem=32G -t 60 python scripts/4_inference/extract_posteriors.
 | II | fig:mass_scans, mass_scan_grid_noCIS | `python paper/paper2/mass_scan_grid_noCIS.py` | md5 identical with matplotlib 3.3.4 (see below) |
 | II | fig:bayesian_lenses, lens_posteriors_2x2 | `python paper/paper2/lens_posteriors_2x2.py` | md5 identical (all four panels too) |
 | II | ula_soliton_ma_density | `python paper/paper2/ula_soliton_ma_density.py` | md5 identical |
-| II | tab:dm_constraints | `python paper/paper2/table_dm_constraints.py` | all 11 entries match the tex |
+| II | tab:dm_constraints | `python paper/paper2/table_dm_constraints.py` | all 13 offsets and the SIDM 'prior' entry match the tex, and the SIDM xi_core posterior is checked to equal its flat prior |
 | II | tab:sidm_mc | `python paper/paper2/table_sidm_model_comparison.py` | all 6 ln B values match the tex |
 
 Matplotlib version. The two mass-scan PNGs in the paper were made with matplotlib 3.3.4 (the FASRC module

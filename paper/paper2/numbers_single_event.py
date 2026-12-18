@@ -6,7 +6,9 @@ offsets of the LIGO inference posteriors that the text quotes but no figure or t
                              6.4 <= kappa <= 8.9" (15.865th-84.135th percentiles).
   collapsed SIDM (xi_core = 0, M_Lz = 100, Fig. bayesian_lenses b):
                              "y is recovered within 0.3 sigma, and M_Lz lies 1.4 sigma below its injected value"
-                             ((median - truth)/std as in Table tab:dm_constraints, M_Lz in log10).
+                             ((median - truth)/std as in Table tab:dm_constraints, M_Lz in log10). The paper now
+                             quotes these in the SIDM row of tab:dm_constraints (table_dm_constraints.py), as -1.38 and
+                             +0.33, and the mass offset as 1.4 sigma in the text.
   PBH (y = 0.3):             "the injected M_Lz = 100 Msun is recovered with a 2 sigma credible interval of
                              [41-128] Msun" and "at 1000 Msun the 2 sigma interval narrows to [723-1154] Msun"
                              (2.275th-97.725th percentiles of M_Lz).
