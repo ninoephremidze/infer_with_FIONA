@@ -63,7 +63,17 @@ GL_DIR = str(paths.GL_RULES_DIR)
 
 ap = argparse.ArgumentParser(description=__doc__,
                               formatter_class=argparse.RawDescriptionHelpFormatter)
-ap.add_argument('--lens', choices=['ULA', 'PBH', 'NFW'], required=True)
+ap.add_argument('--lens', choices=['ULA', 'PBH', 'NFW', 'SIDM', 'ULANFW', 'NONE'], required=True,
+                help='Fit model. NONE: unlensed (F = 1; M_Lz, y, lp fixed), for lensed-vs-unlensed Bayes factors.')
+ap.add_argument('--inject-lens', choices=['ULANFW', 'SIDM'], default=None,
+                help='Inject with this lens instead of --lens (the fit model stays --lens). ULANFW: the ULA soliton '
+                     'embedded in a cored NFW envelope (Laroche et al. 2022 / pyHalo; infer_with_fiona.uldm_halo) '
+                     'whose total lens has Einstein-radius mass m_lz_fid and soliton scale radius shape_fid. '
+                     'SIDM: the core-collapsed G26 halo (infer_with_fiona.sidm_collapse) with Einstein-radius mass '
+                     'm_lz_fid and xi_core = --inject-shape.')
+ap.add_argument('--inject-shape', type=float, default=None,
+                help='Shape parameter of the injected lens (default: --shape-fid). Needed when the fit model has a '
+                     'different shape parameter, e.g. xi_core of an SIDM injection fit with PBH or NFW.')
 ap.add_argument('--m-lz-fid', type=float, default=100.0,
                  help='Fiducial (injected) M_Lz [Msun]. (default: 100.0)')
 ap.add_argument('--shape-fid', type=float, default=None,
@@ -108,11 +118,68 @@ ap.add_argument('--output-dir', default=None,
 args = ap.parse_args()
 
 LENS = args.lens
-LENS_MODEL = {'ULA': 'ULA', 'PBH': 'PointLens', 'NFW': 'NFWkappa'}[LENS]
-_SHAPE_DEFAULTS = {'NFW': (8.0, 0.1, 10.0)}.get(LENS, (0.1, 0.01, 1.0))   # (fid, min, max)
+_SHAPE_DEFAULTS = {'NFW': (8.0, 0.1, 10.0), 'SIDM': (0.0, 0.0, 1.0)}.get(LENS, (0.1, 0.01, 1.0))   # (fid, min, max)
 for _k, _v in zip(('shape_fid', 'shape_prior_min', 'shape_prior_max'), _SHAPE_DEFAULTS):
     if getattr(args, _k) is None:
         setattr(args, _k, _v)
+INJ_SHAPE = args.shape_fid if args.inject_shape is None else args.inject_shape   # shape of the injected lens
+if LENS == 'SIDM':
+    # Core-collapsed SIDM halo (Gilman et al. 2026, Eqs. 12-18; infer_with_fiona.sidm_collapse): the G26 field halo
+    # on the Diemer & Joyce c-M relation whose collapsed profile (xi_core = shape_fid) has Einstein-radius mass
+    # M_Lz = m_lz_fid, at z_L = half the comoving distance to the source (as the CDM-halo scan). Its kappa and c
+    # define the lens family; y and M_Lz are in units of the lens's own Einstein radius, xi_core is sampled.
+    from infer_with_fiona import sidm_collapse as SC
+    from infer_with_fiona.fiona import lenses as _lenses  # noqa: F401
+    SC.central_ptable(n_workers=args.n_workers)          # p-interpolated cusp tables (cached on disk)
+    Z_L, Z_S = SC.ligo_redshifts()
+    HALO = SC.halo_for_einstein_mass(args.m_lz_fid, args.shape_fid, Z_L, Z_S)
+    LENS_MODEL = SC.model_name(HALO['kappa'], HALO['c200'])
+    print(f'[SIDM] injected halo: M200 = {HALO["M200"]:.4g} Msun, c200 = {HALO["c200"]:.3f}, '
+          f'kappa = {HALO["kappa"]:.4g}, r_s = {HALO["rs_pc"]:.4g} pc, R_E/r_s = {HALO["u_E"]:.4g}, '
+          f'M_Lz(R_E) = {HALO["M_Lz_E"]:.4g} Msun (z_L {Z_L:.4f}, z_S {Z_S:.4f}); lens model {LENS_MODEL}',
+          flush=True)
+else:
+    LENS_MODEL = {'ULA': 'ULA', 'PBH': 'PointLens', 'NFW': 'NFWkappa', 'ULANFW': None, 'NONE': None}[LENS]
+if 'ULANFW' in (LENS, args.inject_lens):
+    # ULA soliton in a cored NFW envelope (Laroche et al. 2022, pyHalo ULDMFieldHalo; Schive core-halo relation,
+    # Diemer & Joyce concentration): the halo (m_a, M200) whose total lens has M_Lz = m_lz_fid and soliton
+    # r_s = shape_fid (units of the total Einstein radius), at z_L = half the comoving distance to the source.
+    from infer_with_fiona import uldm_halo as UH
+    from infer_with_fiona.fiona import lenses as _lenses  # noqa: F401
+    _zl, _zs = UH.ligo_redshifts()
+    ULA_HALO = UH.halo_for_soliton(args.m_lz_fid, INJ_SHAPE if args.inject_lens == 'ULANFW' else args.shape_fid,
+                                   _zl, _zs)
+    ULA_MODEL = UH.model_name(ULA_HALO)
+    ULA_ENV = UH.parse_model(ULA_MODEL)
+    print(f'[ULANFW] halo: m_a = {ULA_HALO["m_a"]:.4g} eV, M200 = {ULA_HALO["M200"]:.4g} Msun, '
+          f'c200 = {ULA_HALO["c200"]:.3f}, r_c = {ULA_HALO["rc_pc"]:.4g} pc, q = {ULA_HALO["q"]:.5f}, '
+          f'r_core/r_c = {ULA_HALO["rt_pc"] / ULA_HALO["rc_pc"]:.3g}, soliton share of M(<xi_E) = '
+          f'{ULA_HALO["f_sol_E"]:.4f}, a_env = alpha_env(1) = {UH.envelope(*ULA_ENV)[3]:.4f} '
+          f'(z_L {_zl:.4f}, z_S {_zs:.4f}); lens model {ULA_MODEL}', flush=True)
+    if LENS == 'ULANFW':
+        LENS_MODEL = ULA_MODEL
+INJ_MODEL = None
+if args.inject_lens == 'ULANFW':
+    INJ_MODEL = ULA_MODEL
+elif args.inject_lens == 'SIDM':
+    # Core-collapsed G26 halo with Einstein-radius mass m_lz_fid and xi_core = INJ_SHAPE (as --lens SIDM), for
+    # model comparison: the same data fit with PBH, NFW, NONE and SIDM.
+    from infer_with_fiona import sidm_collapse as SC
+    from infer_with_fiona.fiona import lenses as _lenses  # noqa: F401
+    SC.central_ptable(n_workers=args.n_workers)
+    _zl, _zs = SC.ligo_redshifts()
+    INJ_HALO = SC.halo_for_einstein_mass(args.m_lz_fid, INJ_SHAPE, _zl, _zs)
+    INJ_MODEL = SC.model_name(INJ_HALO['kappa'], INJ_HALO['c200'])
+    print(f'[inject SIDM] halo: M200 = {INJ_HALO["M200"]:.4g} Msun, c200 = {INJ_HALO["c200"]:.3f}, '
+          f'xi_core = {INJ_SHAPE:g}, M_Lz(R_E) = {INJ_HALO["M_Lz_E"]:.4g} Msun; lens model {INJ_MODEL}', flush=True)
+if args.bgo_switch is None and LENS in ('SIDM', 'ULANFW', 'NONE'):
+    # No bGO switch: generic_go.F_bGO drops images with |mu| < 1e-2, which removes the cusp's faint saddle image
+    # (|mu| ~ 3e-3 - 8e-3 at y = 3), so the FIONA table (with the all-image GO residual) is used up to w_max.
+    args.bgo_switch = str(paths.OUTPUTS_DIR / 'sidm_collapse' / 'bgo_switch_never.npz')
+    if not os.path.exists(args.bgo_switch):
+        os.makedirs(os.path.dirname(args.bgo_switch), exist_ok=True)
+        np.savez(args.bgo_switch, xc_grid=np.array([-1.0, 2.0]), y_grid=np.array([0.0, 10.0]),
+                 **{f'w_s_{e:g}': np.full((2, 2), np.inf) for e in (1e-2, 3e-3, 1e-3)})
 if args.bgo_switch is None:
     args.bgo_switch = str(paths.BGO_SWITCH[LENS])
 if args.output_dir is None:
@@ -127,8 +194,10 @@ XC_FID = args.shape_fid
 Y_FID = args.y_fid
 
 label = args.out_label or (f'{LENS}_glworia_repro_mlz{M_LZ_FID:g}'
-                           + {'ULA': f'_rs{XC_FID:g}', 'NFW': f'_kappa{XC_FID:g}'}.get(LENS, '')
-                           + f'_y{Y_FID:g}')
+                           + {'ULA': f'_rs{XC_FID:g}', 'NFW': f'_kappa{XC_FID:g}',
+                              'SIDM': f'_xi{XC_FID:g}', 'ULANFW': f'_rs{XC_FID:g}'}.get(LENS, '')
+                           + f'_y{Y_FID:g}' + (f'_inj{args.inject_lens}' if args.inject_lens else '')
+                           + (f'{INJ_SHAPE:g}' if args.inject_shape is not None else ''))
 outdir = os.path.join(ROOT, args.output_dir, label)
 os.makedirs(outdir, exist_ok=True)
 
@@ -226,15 +295,18 @@ def F_of_theta(frequency_array, logM, xc, y):
     w uses glworia's own Mtow (MTOW_GLWORIA), matching their w = 8 pi G M_Lz f / c^3 exactly.
     f = 0 (bilby's first bin, where h_+/h_x vanish anyway) gets a tiny placeholder frequency;
     w below the table's range is clamped to its lowest node, where F ~ 1.'''
+    if LENS == 'NONE':
+        return np.ones(len(frequency_array), complex)
     f_safe = np.where(frequency_array <= 0.0, 1.0e-3, frequency_array)
     w_vec = MTOW_GLWORIA * np.exp(logM) * f_safe
     return _get_F()(w_vec, xc, y)
 
 
-_get_F()   # load/build now, in the parent process
-amplification.self_check(_get_F(), M_LZ_FID, XC_FID, Y_FID,
-                      np.arange(minimum_frequency, F_MAX + 1e-9, 1.0 / duration),
-                      MTOW_GLWORIA, GL_DIR, N_WORKERS)
+if LENS != 'NONE':
+    _get_F()   # load/build now, in the parent process
+    amplification.self_check(_get_F(), M_LZ_FID, XC_FID, Y_FID,
+                          np.arange(minimum_frequency, F_MAX + 1e-9, 1.0 / duration),
+                          MTOW_GLWORIA, GL_DIR, N_WORKERS)
 
 # ═══ Section 3: bilby frequency-domain source model, mirroring glworia/pe/waveform.py's
 # lal_binary_black_hole_lensed EXACTLY except F_interp -> our own F_of_theta (FIONA/bGO) ═══
@@ -280,7 +352,57 @@ else:
         sampling_frequency=sampling_frequency, duration=duration,
         start_time=injection_parameters["geocent_time"] - 2,
     )
-ifos.inject_signal(waveform_generator=waveform_generator, parameters=injection_parameters)
+if args.inject_lens:
+    # Injection with a different lens than the fit model: F of the injected lens by direct FIONA on bilby's frequency
+    # array (same GL schedule, time reference and Fourier convention as the fit model's table), at the fiducials.
+    from infer_with_fiona.fiona.axisym import FresnelNUFHTLensBatched
+    _INJ_F = {}
+
+    def _F_inj(frequency_array):
+        key = (len(frequency_array), float(frequency_array[1]))
+        if key not in _INJ_F:
+            f_safe = np.where(frequency_array <= 0.0, 1.0e-3, frequency_array)
+            w = MTOW_GLWORIA * M_LZ_FID * f_safe
+            lens = amplification.FWT.make_lens(INJ_MODEL, INJ_SHAPE)
+            order = np.argsort(w)
+            F = np.empty(len(w), complex)
+            F[order] = FresnelNUFHTLensBatched([lens], gl_dir=GL_DIR, n_workers=N_WORKERS,
+                                               print_timing=False)(w[order], np.array([Y_FID]))[:, 0, 0]
+            F = F * amplification.time_reference_factor(w, INJ_SHAPE, Y_FID, args.time_reference, INJ_MODEL)
+            _INJ_F[key] = amplification.to_fourier_convention(F, args.fourier_convention)
+            print(f'[inject] {args.inject_lens} F by direct FIONA on {len(w)} bins (w <= {w.max():.3g}); '
+                  f'max |F_inj - F_fit-model| = {np.max(np.abs(_INJ_F[key] - F_of_theta(frequency_array, np.log(M_LZ_FID), XC_FID, Y_FID))):.3e}',
+                  flush=True)
+        return _INJ_F[key]
+
+    def lal_binary_black_hole_lensed_inject(
+            frequency_array, mass_1, mass_2, luminosity_distance, a_1, tilt_1,
+            phi_12, a_2, tilt_2, phi_jl, theta_jn, phase, MLz, y, lp, **kwargs):
+        waveform_kwargs = dict(
+            waveform_approximant='IMRPhenomXHM', reference_frequency=50.0,
+            minimum_frequency=20.0, maximum_frequency=frequency_array[-1],
+            catch_waveform_errors=False, pn_spin_order=-1, pn_tidal_order=-1,
+            pn_phase_order=-1, pn_amplitude_order=0)
+        waveform_kwargs.update(kwargs)
+        waveform_dict = _base_lal_cbc_fd_waveform(
+            frequency_array=frequency_array, mass_1=mass_1, mass_2=mass_2,
+            luminosity_distance=luminosity_distance, theta_jn=theta_jn, phase=phase,
+            a_1=a_1, a_2=a_2, tilt_1=tilt_1, tilt_2=tilt_2, phi_12=phi_12,
+            phi_jl=phi_jl, **waveform_kwargs)
+        Fs = _F_inj(frequency_array)
+        waveform_dict["plus"] = waveform_dict["plus"] * Fs
+        waveform_dict["cross"] = waveform_dict["cross"] * Fs
+        return waveform_dict
+
+    injection_generator = bilby.gw.WaveformGenerator(
+        duration=duration, sampling_frequency=sampling_frequency,
+        frequency_domain_source_model=lal_binary_black_hole_lensed_inject,
+        parameter_conversion=bilby.gw.conversion.convert_to_lal_binary_black_hole_parameters,
+        waveform_arguments=dict(waveform_approximant='IMRPhenomXHM', reference_frequency=50.0,
+                                minimum_frequency=20.0))
+else:
+    injection_generator = waveform_generator
+ifos.inject_signal(waveform_generator=injection_generator, parameters=injection_parameters)
 
 snr_h1 = ifos[0].meta_data['optimal_SNR'] if 'optimal_SNR' in ifos[0].meta_data else None
 print('Injection complete. Network matched-filter SNRs:',
@@ -365,7 +487,18 @@ else:
         minimum=MLZ_MIN, maximum=MLZ_MAX, name="MLz", latex_label="$M_{Lz}$", unit="$M_\\odot$",
     )
 
-if LENS == 'ULA':
+if LENS == 'ULANFW':
+    # The ULA mask (fac 1.0, caps 0.15/0.15) with the radial caustic of the soliton + fixed-envelope family.
+    crit_mask_settings = dict(fac=1.0, cap_high=0.15, cap_low=0.15,
+                              lens_param_to_y_crit=lambda rs: float(UH.y_crit_fast(*ULA_ENV, rs)))
+    ylp_masked = Uniform2DMaskDist(
+        names=['y', 'lp'],
+        bounds={'y': (Y_MIN, Y_MAX), 'lp': (XC_MIN, XC_MAX)},
+        crit_mask_settings=crit_mask_settings, mask_boxes=[],
+    )
+    priors['y'] = Uniform2DMask(ylp_masked, name='y', latex_label='$y$', unit=None)
+    priors['lp'] = Uniform2DMask(ylp_masked, name='lp', latex_label='$r_s$', unit=None)
+elif LENS == 'ULA':
     # Same joint prior as the CIS runs (glworia's Uniform2DMaskDist, fac 1.0, caps 0.15/0.15),
     # with the ULA radial caustic y_crit(r_s): the band |y - y_crit| < 0.15 is excluded.
     # table.ula_prior_masked implements the same mask; the F table's row trimming uses it.
@@ -390,6 +523,17 @@ elif LENS == 'NFW':
     )
     priors['y'] = Uniform2DMask(ylp_masked, name='y', latex_label='$y$', unit=None)
     priors['lp'] = Uniform2DMask(ylp_masked, name='lp', latex_label='$\\kappa$', unit=None)
+elif LENS == 'SIDM':
+    # The collapsed cusp has no radial caustic (alpha' < 0 inside the Einstein radius), so no mask.
+    priors['y'] = bilby.core.prior.Uniform(minimum=Y_MIN, maximum=Y_MAX, name='y',
+                                           latex_label='$y$')
+    priors['lp'] = bilby.core.prior.Uniform(minimum=XC_MIN, maximum=XC_MAX, name='lp',
+                                            latex_label='$\\xi_{\\rm core}$')
+elif LENS == 'NONE':
+    # Unlensed fit: F = 1, so the lens parameters are fixed (not sampled) and the evidence is the unlensed one.
+    priors['MLz'] = M_LZ_FID
+    priors['y'] = Y_FID
+    priors['lp'] = XC_FID
 else:
     priors['y'] = bilby.core.prior.Uniform(minimum=Y_MIN, maximum=Y_MAX, name='y',
                                            latex_label='$y$')

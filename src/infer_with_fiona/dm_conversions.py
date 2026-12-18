@@ -2,7 +2,8 @@
 the paper (Sec. "Constraints on dark matter models"), with these fixes relative to earlier notebooks:
 
   * xi_0 uses the lens mass M_L = M_Lz/(1+z_L), not M_Lz (infer_with_fiona.fisher.utils.xi_E_kpc uses M_Lz),
-  * the ULA conversion always solves the Schive r_c and M_c relations jointly for (m_a, M_vir),
+  * the ULA conversion uses the Schive soliton mass-size relation alone (paper Eq. ma_soliton): no core-halo
+    relation and no host-halo model,
   * one lens redshift for all three profiles: T23's choice, the z_L that maximizes (1+z_L) d_eff.
 
 Units: masses Msun, lengths kpc, d_eff Gpc, sigma/m cm^2/g, m_a eV. Cosmology flat LCDM, H0=70, Om0=0.3
@@ -64,14 +65,20 @@ def sigma_over_m(x_c, M_Lz, z_L, z_S, t_age_gyr=T_AGE_GYR):
 
 # ── ULA soliton ─────────────────────────────────────────────────────────────────────────
 
-def ma_and_Mvir(r_s, M_Lz, z_L, z_S):
-    """Axion mass [eV] and host virial mass [Msun] from the soliton core radius r_c = r_s xi_0 and the
-    lens mass taken as the soliton core mass M_c = M_L (paper Eq. ula_ma: Schive r_c relation and
-    T23's M_c relation solved jointly)."""
-    M_c = np.asarray(M_Lz) / (1 + z_L)
-    r_c = np.asarray(r_s) * xi0_kpc(M_Lz, z_L, z_S)
-    m22 = np.sqrt(6.7e7 * 1.6 * np.sqrt(1 + z_L) / (10 ** (1 / 3) * r_c * M_c))
-    return m22 * 1e-22, 1e9 * (1.6 / (m22 * r_c)) ** 3
+def m_a_soliton(r_s, M_Lz, z_L, z_S):
+    """Axion mass [eV] of a soliton lens (paper Eqs. msol, msol_lens, ma_soliton).
+
+    Schive et al. 2014 soliton, rho = rho_c / [1 + 0.091 (r/r_c)^2]^8 with the physical rho_c = 1.9 m23^-2 (r_c/kpc)^-4
+    Msun/pc^3 (r_c physical; Schive's a^-1 x_c^-4 form is a comoving density), has total mass
+    M_sol = 2.2e8 Msun m22^-2 (r_c/kpc)^-1 at any redshift, so M_sol r_c fixes m_a alone. (Fixed 2026-12-04: an earlier
+    version had a spurious factor (1+z_L) in M_sol r_c, which overestimated m_a by (1+z_L)^1/2.)
+    From the lens: r_c = sqrt(0.091) r_s xi_0, and M_sol = [M_Lz/(1+z_L)] / [1 - (1 + r_s^-2)^-6.5], the lens mass
+    (the projected soliton mass inside the Einstein radius) divided by the fraction of the soliton it contains.
+    """
+    r_s = np.asarray(r_s, dtype=float)
+    r_c = np.sqrt(0.091) * r_s * xi0_kpc(M_Lz, z_L, z_S)
+    M_sol = np.asarray(M_Lz) / (1 + z_L) / (1.0 - (1.0 + r_s ** -2.0) ** -6.5)
+    return 1e-22 * np.sqrt(2.2e8 / (M_sol * r_c))
 
 
 # ── PBH ─────────────────────────────────────────────────────────────────────────────────
@@ -88,12 +95,10 @@ def _self_test():
     s = float(sigma_over_m(0.02, 100.0, zL, zS))
     assert abs(s / 8.95e-14 - 1) < 0.01, s                      # notebook: 8.95e-14 cm^2/g
     assert abs(float(Mvir_sidm(100.0, zL, zS)) / 2.744e6 - 1) < 0.01
-    # ULA: notebook (z_L = z_S/2, xi_0 with M_Lz, M_c = M_Lz, M_Lz = 1e3, r_s = 0.1) gave m_a = 5.97e4 x 1e-22.
-    # With xi_0 and M_c both using M_L, m_a ∝ (r_c M_c)^-1/2 rises by (1+z_L)^(1/4) (1+z_L)^(1/2).
-    zh = 0.5 * zS
-    m, _ = ma_and_Mvir(0.1, 1e3, zh, zS)
-    expect = 5.97e4 * 1e-22 * (1 + zh) ** 0.75
-    assert abs(float(m) / expect - 1) < 0.01, (m, expect)
+    # ULA: the benchmark soliton (M_Lz = 1e3 Msun, r_s = 0.5) at z_L = 0.05 has m_a = 1.07e-17 eV / (1.05)^1/2
+    # = 1.044e-17 eV (1.07e-17 before the 2026-12-04 fix of the spurious (1+z_L)).
+    m = float(m_a_soliton(0.5, 1e3, 0.05, zS))
+    assert abs(m / 1.044e-17 - 1) < 0.01, m
     return zS, zL
 
 

@@ -30,7 +30,7 @@ if os.environ.get('TAG', '') == '_imr':
 M_BC = 3.3e10 if os.environ.get('TAG', '') == '_imr' else np.inf   # panels (b), (c): M200 range quoted in the text
 THR3, THR5 = 14.2, 31.8
 import os
-IMR_SNR = {'SMBHB_1e4': 51, 'SMBHB_1e5': 301, 'SMBHB_1e6': 1041, 'SMBHB_1e7': 158}  # native SNR, full IMR band (_imr run)
+IMR_SNR = {k: round(float(v)) for k, v in np.load(f'{D}/native_snr.npz').items()}  # native SNR, full IMR band (native_snr_imr.py, fixed lisa_psd)
 TAG = os.environ.get('TAG', '')               # '_native': LISA at its native SNR (NATIVE_SNR run of the post step)
 L1 = np.load(f'{D}/fiona_cdm_LIGO_BBH_30_steep_core.npz')
 L2 = np.load(f'{D}/fiona_cdm_LIGO_BBH_30_cis_x2.npz')
@@ -106,7 +106,7 @@ with plt.rc_context(PUB):
     hs = [Line2D([], [], color=c, lw=1.8) for _, _, c in LISA]
     ls_ = [h.get_label() for h in a3.get_lines() if not h.get_label().startswith('_')]
     fig.legend([Line2D([], [], color='0.25', lw=1.5)] + hs, [r'LIGO, $30+30\,M_\odot$' + (r' ($\varrho=32$)' if TAG in ('_native', '_imr') else '')] + ls_, frameon=False,
-               loc='upper center', ncol=3 if len(LISA) > 3 else 4, bbox_to_anchor=(0.5, 1.12 if len(LISA) > 3 else 1.07), handlelength=1.6)
+               loc='upper center', ncol=3 if len(LISA) > 3 else 4, bbox_to_anchor=(0.5, 1.17 if len(LISA) > 3 else 1.07), handlelength=1.6)
     for ax, t in ((a1, '(a)'), (a2, '(b)'), (a3, '(c)')):
         up = TAG == '_imr' and t != '(a)'   # (b), (c): lines fill the lower right
         left = up and t == '(b)'

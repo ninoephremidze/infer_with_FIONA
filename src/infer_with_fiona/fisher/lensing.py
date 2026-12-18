@@ -53,6 +53,16 @@ def _make_lens(lens_model, x_c):
 
 def _make_lens_3p(lens_model, param3):
     """Create a lens from (lens_model, third-parameter) pair."""
+    from ..sidm_collapse import parse_model
+    from ..uldm_halo import parse_model as _parse_ula
+    env = _parse_ula(lens_model)
+    if env is not None:             # 'ULACNFW[kappa_n,xs_n,ct]': soliton + cored NFW envelope, param3 = r_s
+        from ..fiona.lenses import SolitonCNFW
+        return SolitonCNFW(*env, float(param3))
+    halo = parse_model(lens_model)
+    if halo is not None:            # 'SIDMcc[kappa,c]': collapsed G26 halo in Einstein units, param3 = xi_core
+        from ..fiona.lenses import SIDMCollapsed
+        return SIDMCollapsed.einstein(*halo, float(param3))
     if lens_model == 'CIS':
         return CIS(psi0=1.0, xc=float(param3))
     elif lens_model == 'SIS':
@@ -68,6 +78,11 @@ def _make_lens_3p(lens_model, param3):
     elif lens_model == 'NFWkappa':
         # C24's NFW: lengths in units of the scale radius (x_s = 1), param3 = kappa = 4 kappa_s
         return NFW(psi0=float(param3), xs=1.0)
+    elif lens_model == 'SIDMcc':
+        # core-collapsed SIDM halo (G26), r_s units as NFWkappa; param3 = (kappa, c, xi_core)
+        from ..fiona.lenses import SIDMCollapsed
+        kappa, c, xi_core = param3
+        return SIDMCollapsed(kappa=kappa, c=c, xi_core=xi_core, xs=1.0)
     else:
         raise ValueError(f"Unknown lens_model: {lens_model!r}")
 

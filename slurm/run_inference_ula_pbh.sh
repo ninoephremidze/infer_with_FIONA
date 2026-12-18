@@ -13,7 +13,7 @@
 # and priors as the corrected CIS runs (F* in LAL's convention, minimum-image time reference,
 # log-uniform M_Lz in [0.1, 2000], cached F table with GL v4x4 and a lens-specific bGO switch).
 #
-# Usage: sbatch slurm/run_inference_ula_pbh.sh <ULA|PBH|NFW> [y_fid] [shape_fid] [m_lz_fid] [grid_res] [nlive]
+# Usage: sbatch slurm/run_inference_ula_pbh.sh <ULA|PBH|NFW|SIDM|ULANFW|NONE> [y_fid] [shape_fid] [m_lz_fid] [grid_res] [nlive]
 #   ULA defaults: y 0.3, r_s 0.1, M_Lz 100 (the earlier ULA benchmark); PBH: y 0.3, M_Lz 100.
 #   NFW: pass shape_fid 8 (kappa, C24's strongly lensed case).
 # Smoke test: sbatch -p test -t 02:00:00 slurm/run_inference_ula_pbh.sh ULA 0.3 0.1 100 high 100
@@ -21,7 +21,7 @@
 # "wtabv4x4lal" in the label: GL v4x4, F in LAL's convention. Resubmitting the same command
 # resumes from the checkpoint.
 
-USAGE="Usage: sbatch slurm/run_inference_ula_pbh.sh <ULA|PBH|NFW> [y_fid] [shape_fid] [m_lz_fid] [grid_res] [nlive]"
+USAGE="Usage: sbatch slurm/run_inference_ula_pbh.sh <ULA|PBH|NFW|SIDM|ULANFW|NONE> [y_fid] [shape_fid] [m_lz_fid] [grid_res] [nlive]"
 LENS=${1:?"$USAGE"}
 Y_FID=${2:-0.3}
 SHAPE_FID=${3:-0.1}
@@ -32,7 +32,7 @@ NLIVE=${6:-1000}
 # Run from the repository root (or set INFER_WITH_FIONA_ROOT); PYTHON selects the interpreter.
 cd "${INFER_WITH_FIONA_ROOT:-$SLURM_SUBMIT_DIR}"
 PYTHON=${PYTHON:-python}
-if [ "$LENS" = "ULA" ]; then SHAPE_TAG="_rs${SHAPE_FID}"; elif [ "$LENS" = "NFW" ]; then SHAPE_TAG="_kappa${SHAPE_FID}"; else SHAPE_TAG=""; fi
+if [ "$LENS" = "ULA" ]; then SHAPE_TAG="_rs${SHAPE_FID}"; elif [ "$LENS" = "NFW" ]; then SHAPE_TAG="_kappa${SHAPE_FID}"; elif [ "$LENS" = "SIDM" ]; then SHAPE_TAG="_xi${SHAPE_FID}"; elif [ "$LENS" = "ULANFW" ]; then SHAPE_TAG="_rs${SHAPE_FID}"; else SHAPE_TAG=""; fi
 echo "lens=${LENS} y_fid=${Y_FID} shape_fid=${SHAPE_FID} m_lz_fid=${M_LZ_FID} grid_res=${GRID_RES} nlive=${NLIVE}"
 
 $PYTHON scripts/4_inference/run_inference_ula_pbh.py \

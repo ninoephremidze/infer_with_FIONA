@@ -400,6 +400,82 @@ class ULASoliton(AxisymmetricLens):
 
 
 # ----------------------------------------------------------------------
+# Core-collapsed SIDM halo (Gilman et al. 2026, arXiv:2609.35974)
+# ----------------------------------------------------------------------
+
+class SIDMCollapsed(AxisymmetricLens):
+    r"""
+    Core-collapsed self-interacting dark-matter field halo of G26 (Eqs. 4, 12-18):
+    a central cusp rho_0 / [(r/s)^p (1 + r^2/s^2)^((6-p)/2)] on top of a rescaled truncated NFW (tau = c),
+    with p = 2.6 + 0.35 xi_core. See infer_with_fiona.sidm_collapse for the profile and its projection.
+
+    In units where the NFW scale radius is r_s = xs (xs = 1: C24's NFW units, as 'NFWkappa'),
+
+        psi(x) = kappa xs^2 Psi(x / xs),     Psi(u) = int_0^u m2d(u')/u' du',
+
+    with kappa = 4 rho_s r_s / Sigma_cr and m2d(u) = M_2D(<u r_s) / (4 pi rho_s r_s^3). For xi_core = None the
+    lens is the uncollapsed truncated NFW reference (A_m = 1, no central term). Near the centre the cusp gives
+    psi ~ x^(3-p) and alpha ~ x^(2-p), which diverges as x -> 0 (as for a point mass).
+    """
+
+    def __init__(self, kappa=1.0, c=15.0, xi_core=0.0, xs=1.0, pot=None, fast=False, psi_offset=0.0):
+        from ..sidm_collapse import CollapsedPotential
+        self.kappa = float(kappa)
+        self.c = float(c)
+        self.xi_core = None if xi_core is None else float(xi_core)
+        self.xs = float(xs)
+        self.pot = pot if pot is not None else CollapsedPotential(self.c, self.xi_core, fast=fast)
+        self.psi_offset = float(psi_offset)        # subtracted from psi (a constant: an arrival-time shift only)
+
+    @classmethod
+    def einstein(cls, kappa, c, xi_core):
+        """The halo (kappa, c) with xi_core, in units of its own Einstein radius (alpha(1) = 1): the lens family
+        sampled by the inference pipeline (lens-model name sidm_collapse.model_name(kappa, c))."""
+        from ..sidm_collapse import einstein_potential
+        pot, uE = einstein_potential(float(kappa), float(c), float(xi_core))
+        # psi normalised to psi(1) = 0, as the point lens (psi = ln x). With psi(0) = 0 instead, a near-point-mass cusp
+        # (psi ~ x^(3-p) / (3-p), 3 - p = 0.05) has psi ~ 20 at the Einstein radius, so F carries a phase that turns
+        # ~20x faster in w than for the other lenses and the table's linear w-interpolation errs by ~1.5%.
+        return cls(kappa=kappa, c=c, xi_core=xi_core, xs=1.0 / uE, pot=pot,
+                   psi_offset=float(kappa) * uE ** -2 * float(pot.Psi(np.array([uE]))[0]))
+
+    def psi_r(self, r):
+        r = np.asarray(r, dtype=float)
+        return self.kappa * self.xs ** 2 * self.pot.Psi(r / self.xs) - self.psi_offset
+
+    def alpha_r(self, r):
+        r = np.maximum(np.asarray(r, dtype=float), 1e-300)
+        u = r / self.xs
+        return self.kappa * self.xs * self.pot.m2d(u) / u
+
+
+class SolitonCNFW(AxisymmetricLens):
+    r"""
+    Ultralight-axion halo: Schive soliton embedded in a cored NFW envelope (Laroche et al. 2022 / pyHalo; see
+    infer_with_fiona.uldm_halo), in units of the total Einstein radius:
+
+        psi(x) = ULASoliton(psi0 = 1 - a_env, r_s).psi(x) + psi_env(x),     alpha(1) = 1,
+
+    with the envelope (kappa_n = rho_s r_s / Sigma_cr, xs_n = r_s,NFW / xi_E, ct = r_core / r_s,NFW) held fixed and
+    a_env = alpha_env(1). r_s is the soliton scale radius r_c / sqrt(0.091) in units of xi_E, as ULASoliton's.
+    """
+
+    def __init__(self, kappa_n, xs_n, ct, r_s):
+        from ..uldm_halo import envelope
+        self.kappa_n, self.xs_n, self.ct, self.r_s = float(kappa_n), float(xs_n), float(ct), float(r_s)
+        self._alpha_env, _, self._psi_env, self.a_env = envelope(self.kappa_n, self.xs_n, self.ct)
+        self.sol = ULASoliton(psi0=1.0 - self.a_env, r_s=self.r_s)
+
+    def psi_r(self, r):
+        r = np.asarray(r, dtype=float)
+        return self.sol.psi_r(r) + self._psi_env(r)
+
+    def alpha_r(self, r):
+        from ..uldm_halo import family_alpha
+        return family_alpha(self.kappa_n, self.xs_n, self.ct, self.r_s)[0](np.asarray(r, dtype=float))
+
+
+# ----------------------------------------------------------------------
 # Non-axisymmetric single-lens models
 # ----------------------------------------------------------------------
 

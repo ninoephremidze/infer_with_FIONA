@@ -50,11 +50,11 @@ args = ap.parse_args()
 
 Y_FID, XC_FID, N_F, EPS = 0.3, 0.01, 1024, 2e-5
 LISA_SOURCES = [  # name, m1, m2, label, colour
-    ('SMBHB_1e4', 1e4, 1e4, r'SMBHB ($10^4\,M_\odot+10^4\,M_\odot$)', '#EEA06C'),
-    ('SMBHB_1e5', 1e5, 1e5, r'SMBHB ($10^5\,M_\odot+10^5\,M_\odot$)', '#E0727F'),
-    ('SMBHB_1e6', 1e6, 1e6, r'SMBHB ($10^6\,M_\odot+10^6\,M_\odot$)', '#B95E99'),
-    ('SMBHB_1e7', 1e7, 1e7, r'SMBHB ($10^7\,M_\odot+10^7\,M_\odot$)', '#7D5AA6'),
-    ('SMBHB_1e8', 1e8, 1e8, r'SMBHB ($10^8\,M_\odot+10^8\,M_\odot$)', '#3F5791'),
+    ('SMBHB_1e4', 1e4, 1e4, r'MBHB ($10^4\,M_\odot+10^4\,M_\odot$)', '#EEA06C'),
+    ('SMBHB_1e5', 1e5, 1e5, r'MBHB ($10^5\,M_\odot+10^5\,M_\odot$)', '#E0727F'),
+    ('SMBHB_1e6', 1e6, 1e6, r'MBHB ($10^6\,M_\odot+10^6\,M_\odot$)', '#B95E99'),
+    ('SMBHB_1e7', 1e7, 1e7, r'MBHB ($10^7\,M_\odot+10^7\,M_\odot$)', '#7D5AA6'),
+    ('SMBHB_1e8', 1e8, 1e8, r'MBHB ($10^8\,M_\odot+10^8\,M_\odot$)', '#3F5791'),
 ]
 FMIN = {'SMBHB_1e8': 1e-5}   # 10^8+10^8 merges below 1e-4 Hz: band floor lowered to 1e-5 Hz for it only
 ONLY = args.only.split(',') if args.only else None

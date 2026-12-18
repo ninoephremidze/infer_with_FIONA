@@ -13,8 +13,8 @@ ligo_psd            Zero-detuned high-power design sensitivity (O5 target).
                     Same curve as Tambalo+2023.  pycbc: aLIGOZeroDetHighPower.
 ligo_o3_psd         O3 (2019–2020) low sensitivity.
                     pycbc: aLIGOO3LowT1800545.
-ligo_o4_psd         O4 intermediate projected sensitivity.
-                    pycbc: aLIGOAdVO4IntermediateT1800545.
+ligo_o4_psd         O4 projected sensitivity, 140 Mpc BNS range.
+                    pycbc: aLIGO140MpcT1800545.
 ligo_aplus_psd      A+ upgrade design sensitivity (post-O5 goal).
                     pycbc: aLIGOAPlusDesignSensitivityT1800042.
 """
@@ -35,7 +35,12 @@ def _pycbc_psd(psd_func_name, f):
     return np.interp(f, f_tab, s_tab, left=np.inf, right=np.inf)
 
 
-def lisa_psd(f):
+# Inclination average of rho^2 for the waveform amplitudes used here: rho^2 x 4/5 (Robson, Cornish & Liu 2019, Eq. 18).
+# lisa_psd folds this factor into S_n, so rho^2 and the Fisher matrices of every LISA result include it.
+LISA_INCLINATION_AVERAGE = 0.8
+
+
+def lisa_psd(f, inclination_average=True):
     """
     Sky-averaged LISA strain noise PSD S_n(f) [Hz^{-1}].
 
@@ -43,6 +48,9 @@ def lisa_psd(f):
     ----------
     f : array_like
         Frequency [Hz].  Must be > 0.
+    inclination_average : bool
+        If True (default, used for every LISA result of the papers), divide S_n by LISA_INCLINATION_AVERAGE = 4/5,
+        so that rho^2 and the Fisher matrix are averaged over the inclination.
 
     Returns
     -------
@@ -63,13 +71,16 @@ def lisa_psd(f):
              * (1.0 + (f / 8e-3)**4)
              / (2.0 * np.pi * f)**4)
 
-    # Sky- and polarisation-averaged transfer function
-    R_star = (3.0 / 20.0) / (1.0 + 0.6 * (f / f_star)**2)
-
+    # Robson, Cornish & Liu (2019) Eq. (13): S_n = P_n / R with P_n = (P_oms + 2 (1 + cos^2(f/f*)) P_acc) / L^2 and the
+    # sky- and polarisation-averaged response R = (3/10) / (1 + 0.6 (f/f*)^2) (their Eq. 9, two channels), i.e.
+    # S_n = 10/(3 L^2) (...) (1 + 0.6 (f/f*)^2). Fixed 2026-12-04: the earlier version multiplied the 10/(3 L^2) form
+    # by 1/R_star with R_star = (3/20)/(...) as well, counting the response twice (S_n 20/3 too large, SNR 2.58 too low).
     S_n = ((10.0 / (3.0 * L**2))
            * (P_oms + 2.0 * (1.0 + np.cos(f / f_star)**2) * P_acc)
-           / R_star)
+           * (1.0 + 0.6 * (f / f_star)**2))
 
+    if inclination_average:
+        S_n = S_n / LISA_INCLINATION_AVERAGE
     return S_n
 
 

@@ -34,6 +34,19 @@ Convergence: only halos whose Delta chi^2 agrees to 2% between two schedules (an
 Agreement between 2x and 4x alone is not sufficient above the masses quoted in the paper: there the 8x schedule
 can differ by large factors, so the 8x check is part of the pipeline.
 
+Optical depth: the scalar `<criterion>__tau` stored in `data/cdm/fiona_cdm_rate_post_*.npz` integrates
+`<criterion>__dtau_dlnM` over the whole M200 grid, including masses beyond the convergence limit. The paper quotes tau
+only for the 10^5 and 10^6 binaries, integrated up to M200 = 3.2e10 Msun (10^5: 5.5e-7, 4.1e-7, 7e-8 and
+10^6: 4.2e-6, 3.8e-6, 9e-7 for LRT 3 sigma, B >= 100, LRT 5 sigma):
+
+```python
+import numpy as np
+from scipy.integrate import trapezoid
+d = np.load('data/cdm/fiona_cdm_rate_post_SMBHB_1e5_imr.npz')
+k = d['M200'] <= 3.2e10
+tau = trapezoid(d['LRT_3sig__dtau_dlnM'][k], np.log(d['M200'][k]))
+```
+
 Files: `scan_detect.py` (sources, band, SNR), `halo_born.py` (halo parameters), `nfw_stable.py` (NFW potential in a
 form stable at x << r_s), `fiona_cdm.py` (LIGO), `fiona_cdm_rate.py` (LISA, all lens redshifts), `fiona_cdm_rate_post.py`
 (intrinsic-parameter marginalization, likelihood-ratio and Bayes-factor criteria, optical depth).

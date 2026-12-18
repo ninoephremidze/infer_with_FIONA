@@ -6,7 +6,7 @@ pair of (Delta ln M_Lz, y, x_c), with the 1D Gaussian marginals on the diagonal.
 """
 import numpy as np
 
-PARAM_LABELS = [r'$\Delta\log M_{Lz}$', r'$y$', r'$x_c$']
+PARAM_LABELS = [r'$\Delta\ln M_{Lz}$', r'$y$', r'$x_c$']
 CHI2 = {0.68: 2.30, 0.95: 5.99}          # Delta chi^2 of the 68% and 95% contours in two dimensions
 
 

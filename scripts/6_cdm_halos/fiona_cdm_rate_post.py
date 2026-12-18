@@ -171,6 +171,8 @@ for name in sys.argv[1:]:
     if os.environ.get('NATIVE_SNR'):                    # rescale from SNR = 1e3 to the native SNR (W sums to SNR^2)
         snr_nat = float(np.load(f'{D}/native_snr.npz')[name])
         W = W * (snr_nat / float(A['snr'])) ** 2
+        for X in (A, Bc):                               # Delta chi^2 (fixed intrinsic) scales as SNR^2 too
+            X['dchi2'] = X['dchi2'] * (snr_nat / float(A['snr'])) ** 2
         print(f'{name}: native SNR {snr_nat:.1f} (W rescaled by {(snr_nat / float(A["snr"])) ** 2:.3g})', flush=True)
     G = g_theta(f, MASSES[name], zs)
     nz, nm, nb = A['dchi2'].shape
@@ -191,7 +193,9 @@ for name in sys.argv[1:]:
             dlnm = c * c / ((1 + c) ** 2 * (np.log1p(c) - c / (1 + c)))
             gS = np.array([1 / 3, 2 - dlnm] + [0] * 7)
             for k in range(nb):
-                F0, dF, t = A['F0'][iz, i, k], A['dF'][iz, i, k], A['tbest'][iz, i, k]
+                # FIONA F uses e^{+iwT}, the pycbc derivatives g_theta the LAL e^{-iwT}: conj(F) (amplification.py),
+                # which also flips the sign of the saved best time
+                F0, dF, t = np.conj(A['F0'][iz, i, k]), np.conj(A['dF'][iz, i, k]), -A['tbest'][iz, i, k]
                 T0 = np.exp(-2j * np.pi * f * t)
                 T = T0 * np.sum(np.conj(T0) * F0 * W) / np.sum(W)
                 basis = [T, 1j * T, 2j * np.pi * f * T] + [T * g for g in G]

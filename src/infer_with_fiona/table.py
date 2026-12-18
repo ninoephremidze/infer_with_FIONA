@@ -299,6 +299,16 @@ POINT_LENS_SOFTENING = 1.0e-5     # as infer_with_fiona.fisher's PBH runs (Eq. 9
 def make_lens(lens_model, shape):
     """fiona lens object for a infer_with_fiona.fisher lens name and shape parameter (psi0 = 1)."""
     from .fiona.lenses import CIS, NFW, PointLens, ULASoliton
+    from .sidm_collapse import parse_model
+    from .uldm_halo import parse_model as _parse_ula
+    env = _parse_ula(lens_model)
+    if env is not None:                # 'ULACNFW[kappa_n,xs_n,ct]': soliton + cored NFW envelope, shape = r_s
+        from .fiona.lenses import SolitonCNFW
+        return SolitonCNFW(*env, float(shape))
+    halo = parse_model(lens_model)
+    if halo is not None:               # 'SIDMcc[kappa,c]': collapsed G26 halo, Einstein units, shape = xi_core
+        from .fiona.lenses import SIDMCollapsed
+        return SIDMCollapsed.einstein(*halo, float(shape))
     if lens_model == 'CIS':
         return CIS(psi0=1.0, xc=max(float(shape), 1e-6))
     if lens_model == 'ULA':
@@ -307,6 +317,10 @@ def make_lens(lens_model, shape):
         return PointLens(psi0=1.0, xc=float(shape))
     if lens_model == 'NFWkappa':
         return NFW(psi0=float(shape), xs=1.0)
+    if lens_model == 'SIDMcc':         # core-collapsed SIDM halo (G26); shape = (kappa, c, xi_core), r_s units
+        from .fiona.lenses import SIDMCollapsed
+        kappa, c, xi_core = shape
+        return SIDMCollapsed(kappa=kappa, c=c, xi_core=xi_core, xs=1.0)
     raise ValueError(f'unknown lens_model {lens_model!r}')
 
 
@@ -368,6 +382,14 @@ def _nfw_dalpha(r, kappa):
 
 
 def _alpha_fns(lens_model, shape):
+    from .sidm_collapse import parse_model, einstein_alpha
+    from .uldm_halo import parse_model as _parse_ula, family_alpha
+    env = _parse_ula(lens_model)
+    if env is not None:
+        return family_alpha(*env, float(shape))
+    halo = parse_model(lens_model)
+    if halo is not None:
+        return einstein_alpha(*halo, float(shape))
     if lens_model == 'ULA':
         return (lambda r: _ula_alpha(r, shape)), (lambda r: _ula_dalpha(r, shape))
     if lens_model == 'PointLens':
@@ -395,7 +417,12 @@ def axisym_image_set(lens_model, shape, y, x_max=40.0, n_half=4000):
     for i in idx:
         if xs[i] < 0 < xs[i + 1]:
             continue                         # sign flip of alpha across x = 0, not a root
-        x = brentq(lens_eq, xs[i], xs[i + 1], xtol=1e-15, rtol=1e-15)
+        try:
+            x = brentq(lens_eq, xs[i], xs[i + 1], xtol=1e-15, rtol=1e-15)
+        except ValueError:
+            # Root within rounding of a grid node: the vectorised and scalar evaluations of
+            # lens_eq can differ by an ulp (SIMD vs libm pow), so the bracket test disagrees.
+            x = xs[i] if abs(f[i]) <= abs(f[i + 1]) else xs[i + 1]
         r = abs(x)
         f1 = 1.0 - float(alpha(r)) / r       # tangential eigenvalue
         f2 = 1.0 - float(dalpha(r))          # radial eigenvalue
@@ -495,6 +522,10 @@ def nfw_prior_masked(kappa, y, half_width=0.2):
 
 def prior_masked_fn(lens_model):
     """The prior-mask function (shape, y) -> bool used for table row trimming."""
+    from .uldm_halo import parse_model as _parse_ula, prior_masked as _ula_cnfw_masked
+    env = _parse_ula(lens_model)
+    if env is not None:
+        return lambda rs, y: _ula_cnfw_masked(*env, rs, y)
     if lens_model == 'CIS':
         return cis_prior_masked
     if lens_model == 'ULA':

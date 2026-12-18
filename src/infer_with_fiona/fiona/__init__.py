@@ -20,6 +20,8 @@ from .lenses import (
     NFW,
     OffcenterNFW,
     ULASoliton,
+    SIDMCollapsed,
+    SolitonCNFW,
     SISPlusExternalShear,
     PIED,
     EllipticalSIS,
@@ -61,6 +63,12 @@ __all__ = [
 
     # ULA soliton (fuzzy dark matter)
     "ULASoliton",
+
+    # Core-collapsed SIDM halo (Gilman et al. 2026)
+    "SIDMCollapsed",
+
+    # ULA soliton in a cored NFW envelope (Laroche et al. 2022)
+    "SolitonCNFW",
 
     # Original non-axisymmetric toys
     "SISPlusExternalShear",
