@@ -7,7 +7,9 @@ Case colours follow the main-text figures (C24 Fig. 7): strong red, y=1 blue, y=
   python scripts/5_figures/plot_cis_full_corners.py               # from the shipped posterior samples
   python scripts/5_figures/plot_cis_full_corners.py --from-runs   # from fresh bilby/glworia output
 
-Writes outputs/figures/full_corner_fiona_vs_glworia_<case>.png.
+Writes outputs/figures/full_corner_fiona_vs_glworia_<case>.png, or with --paper-names the file names of Paper I
+(cis_full_strong.png, cis_full_weak_y1.png, cis_full_weak_y2.png, cis_full_weak_y3.png). The paper's figures
+are made by paper/paper1/cis_full.py, which runs this script with --paper-names.
 """
 import argparse
 import os
@@ -21,11 +23,15 @@ import numpy as np
 
 from infer_with_fiona import posteriors as P
 
-args = P.add_source_arguments(argparse.ArgumentParser(description=__doc__,
-                              formatter_class=argparse.RawDescriptionHelpFormatter)).parse_args()
+ap = P.add_source_arguments(argparse.ArgumentParser(description=__doc__,
+                            formatter_class=argparse.RawDescriptionHelpFormatter))
+ap.add_argument('--paper-names', action='store_true', help='write cis_full_<case>.png (Paper I file names)')
+args = ap.parse_args()
 SOURCE = 'bilby' if args.from_runs else 'shipped'
 os.makedirs(args.out_dir, exist_ok=True)
 bilby.core.utils.logger.setLevel('WARNING')
+PAPER_NAME = {'xc0.02_y0.3': 'cis_full_strong', 'xc0.2_y1': 'cis_full_weak_y1', 'xc0.2_y2': 'cis_full_weak_y2',
+              'xc0.2_y3': 'cis_full_weak_y3'}
 CASES = [  # short, y, x_c, colour
     ('xc0.02_y0.3', 0.3, 0.02, 'tab:red'),
     ('xc0.2_y1', 1.0, 0.2, 'tab:blue'),
@@ -35,7 +41,7 @@ CASES = [  # short, y, x_c, colour
 PARAMS = ['chirp_mass', 'mass_ratio', 'a_1', 'a_2', 'luminosity_distance', 'theta_jn', 'psi', 'phase',
           'MLz', 'y', 'lp', 'H1_time', 'zenith', 'azimuth']
 LABELS = [r'$\mathcal{M}\,[M_\odot]$', r'$q$', r'$a_1$', r'$a_2$', r'$d_L\,[{\rm Mpc}]$', r'$\theta_{JN}$',
-          r'$\psi$', r'$\phi$', r'$\log_{10}M_{Lz}$', r'$y$', r'$x_c$', r'$t_{\rm H1}\,[{\rm ms}]$',
+          r'$\Psi$', r'$\phi$', r'$\log_{10}M_{Lz}$', r'$y$', r'$x_c$', r'$t_{\rm H1}\,[{\rm ms}]$',
           r'$\kappa_z$', r'$\epsilon_a$']
 GLW_COLOR = '#7F7F7F'
 LEVELS = (1 - np.exp(-0.5), 1 - np.exp(-2))
@@ -90,7 +96,8 @@ for short, y, xc, col in CASES:
                         plt.Line2D([], [], color=GLW_COLOR, lw=6, label='glworia'),
                         plt.Line2D([], [], color=col, lw=6, label='this work')],
                loc='upper right', bbox_to_anchor=(0.97, 0.97), fontsize=46, frameon=False)
-    out = os.path.join(args.out_dir, f'full_corner_fiona_vs_glworia_{short}.png')
+    out = os.path.join(args.out_dir, f'{PAPER_NAME[short]}.png' if args.paper_names
+                       else f'full_corner_fiona_vs_glworia_{short}.png')
     fig.savefig(out, bbox_inches='tight', dpi=150)
     plt.close(fig)
     print('wrote', out)

@@ -6,10 +6,18 @@ amplitude, unlensed (dashed) and lensed (solid) by the CIS (y = 0.3, x_c = 0.01)
 (w = 10 at f_*), against the detector noise sqrt(f S_n). Lens masses from data/fisher_covariances.npz.
 
   python scripts/5_figures/plot_fisher_waveforms.py compute   (cluster node: FIONA) -> data/fisher_waveforms.npz
-  python scripts/5_figures/plot_fisher_waveforms.py plot      -> outputs/figures/fisher_waveforms_imr.{png,pdf}
+  python scripts/5_figures/plot_fisher_waveforms.py plot [--drop SMBHB_1e8]
+                                                              -> outputs/figures/fisher_waveforms_imr.{png,pdf}
+
+The paper figure (Paper I, fisher_waveforms) is paper/paper1/fisher_waveforms.py, which calls plot() with
+drop=('SMBHB_1e8',) (the 10^8+10^8 binary is not a paper source).
+
+LISA noise curve: the plotted sqrt(f S_n) is the sky-averaged Robson+19 curve with the 2026-12-04 response fix
+but WITHOUT the 4/5 inclination average, i.e. lisa_psd(f, inclination_average=False). This is what the paper
+figure shows (data/fisher_waveforms.npz LISA_hn was written that way on 2026-12-05). The lens masses do not depend
+on either factor (f_* is a fraction of SNR^2, so a constant PSD factor cancels).
 """
 import os
-import sys
 import numpy as np
 
 from infer_with_fiona import paths
@@ -47,7 +55,8 @@ def compute():
     out = {}
     for det, (z, fmin, fmax, srcs) in SRC.items():
         fn = np.geomspace(1e-5, 1, 600) if det == 'LISA' else np.geomspace(10, 1000, 2000)
-        out[f'{det}_fn'], out[f'{det}_hn'] = fn, np.sqrt(fn * psds[det](fn))
+        Sn = lisa_psd(fn, inclination_average=False) if det == 'LISA' else psds[det](fn)   # see the docstring
+        out[f'{det}_fn'], out[f'{det}_hn'] = fn, np.sqrt(fn * Sn)
         for name, m1, m2, *_ , df in srcs:
             M = m1 + m2
             flo = max(f_1month(M, m1 * m2 / M ** 2, z), FMIN.get(name, fmin))
@@ -87,7 +96,7 @@ def sci(x):
     return rf'{x / 10 ** e:.1f}\times10^{{{e}}}'
 
 
-def plot():
+def plot(drop=(), out_dir=D, stem='fisher_waveforms_imr'):
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
@@ -101,6 +110,8 @@ def plot():
             ax.loglog(d[f'{det}_fn'], d[f'{det}_hn'], color='0.55', lw=1.0)
             hs, ls_ = [], []
             for name, m1, m2, lab, col, df in srcs:
+                if name in drop:   # e.g. drop=('SMBHB_1e8',): not a paper source
+                    continue
                 f, hc, aF = d[f'{det}_{name}_f'], d[f'{det}_{name}_hc'], d[f'{det}_{name}_absF']
                 ax.loglog(f, hc, color=col, lw=1.0, ls='--')
                 ax.loglog(f, hc * aF, color=col, lw=1.3)
@@ -123,10 +134,16 @@ def plot():
                 ax.add_artist(ax.get_legend())
                 ax.legend(key, ['lensed', 'unlensed', 'lensed, outside the band', 'noise'], frameon=False, loc='lower left', handlelength=1.6)
         fig.subplots_adjust(wspace=0.25)
-        os.makedirs(D, exist_ok=True)
+        os.makedirs(out_dir, exist_ok=True)
         for ext in ('png', 'pdf'):
-            fig.savefig(f'{D}/fisher_waveforms_imr.{ext}', dpi=300, bbox_inches='tight')
-    print('wrote fisher_waveforms_imr.png/pdf')
+            fig.savefig(f'{out_dir}/{stem}.{ext}', dpi=300, bbox_inches='tight')
+    print(f'wrote {out_dir}/{stem}.png/pdf')
 
 
-compute() if sys.argv[1] == 'compute' else plot()
+if __name__ == '__main__':
+    import argparse
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('mode', choices=['compute', 'plot'])
+    ap.add_argument('--drop', default='', help='comma-separated sources to leave out of the plot (paper: SMBHB_1e8)')
+    a = ap.parse_args()
+    compute() if a.mode == 'compute' else plot(drop=tuple(x for x in a.drop.split(',') if x))

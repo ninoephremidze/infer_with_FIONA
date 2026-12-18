@@ -9,3 +9,4 @@ outputs/logs/*
 !outputs/logs/.gitkeep
 # Temporary node-cache files
 data/gl_rules/*.tmp
+data/external_bounds/PBHconstraints/
