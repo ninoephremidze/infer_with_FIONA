@@ -11,8 +11,18 @@ import importlib.util
 
 from infer_with_fiona import paths
 
-spec = importlib.util.spec_from_file_location(
-    'plot_fisher_waveforms', paths.REPO_ROOT / 'scripts' / '5_figures' / 'plot_fisher_waveforms.py')
-W = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(W)
-W.plot(drop=('SMBHB_1e8',), out_dir=str(paths.FIGURES_DIR / 'paper'), stem='fisher_waveforms')
+FIG = paths.FIGURES_DIR / 'paper'
+
+
+def make(out_dir=FIG):
+    """Draw the figure into out_dir and return the path of the PNG."""
+    spec = importlib.util.spec_from_file_location(
+        'plot_fisher_waveforms', paths.REPO_ROOT / 'scripts' / '5_figures' / 'plot_fisher_waveforms.py')
+    W = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(W)
+    W.plot(drop=('SMBHB_1e8',), out_dir=str(out_dir), stem='fisher_waveforms')
+    return f'{out_dir}/fisher_waveforms.png'
+
+
+if __name__ == '__main__':
+    make()

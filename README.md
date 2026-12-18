@@ -1,18 +1,21 @@
 # GW-lensing inference with FIONA
 
-Code and data products for the paper
+Code and data products for the two companion papers
 
-> **The power of gravitational-wave lensing to constrain dark matter: accelerated inference with FIONA**
+> **Paper I: Accelerated inference for wave-optics lensing of gravitational waves with FIONA**
 > Nino Ephremidze, Cora Dvorkin, and Marc Kamionkowski
 
-This repository contains the code behind every Fisher-forecast and Bayesian-inference result in the paper. It uses [FIONA](https://github.com/ninoephremidze/FIONA) ([arXiv:2603.12333](https://arxiv.org/abs/2603.12333)), a wave-optics solver that evaluates the gravitational-wave lensing amplification factor $F(w, y)$ for a whole batch of source positions and lens shapes with a single non-uniform fast Hankel transform.
+> **Paper II: The power of wave-optics lensing of gravitational waves to constrain dark matter**
+> Nino Ephremidze, Cora Dvorkin, and Marc Kamionkowski
+
+This repository contains the code behind every figure, table and quoted number of both papers (see `paper/README.md`). It uses [FIONA](https://github.com/ninoephremidze/FIONA) ([arXiv:2603.12333](https://arxiv.org/abs/2603.12333)), a wave-optics solver that evaluates the gravitational-wave lensing amplification factor $F(w, y)$ for a whole batch of source positions and lens shapes with a single non-uniform fast Hankel transform.
 
 ## Where to start
 
 | I want to... | Run |
 |---|---|
 | Get a guided tour of the results | the notebooks in `notebooks/` (below) |
-| Remake the paper's figures | `scripts/5_figures/*.py`, which read the posterior samples shipped in `results/posteriors/` |
+| Remake every figure and table of both papers | `bash paper/make_all.sh` (one script per figure in `paper/paper1/` and `paper/paper2/`, see `paper/README.md`) |
 | Reproduce the Fisher forecasts | `scripts/1_fisher/fisher_forecasts.py` |
 | Run Bayesian inference on a lensed signal | `scripts/4_inference/run_inference_cis.py` or `run_inference_ula_pbh.py` |
 | Evaluate $F(w, y, l)$ in my own code | `infer_with_fiona.amplification.HybridF`, or FIONA itself in `infer_with_fiona.fiona` |
@@ -48,14 +51,18 @@ On the four CIS benchmarks of Cheung et al. (2024), hereafter C24, this pipeline
 
 ## Notebooks
 
-Three short notebooks walk through the results. They read the shipped data, so they run in a minute or two.
+The notebooks show every figure and table of both papers, each made by the same script in `paper/` that makes the paper figure, with the numbers quoted in the text. They read the shipped data and run in a few minutes each.
 
 | Notebook | Contents |
 |---|---|
-| `notebooks/01_fisher_forecasts.ipynb` | FIONA's $F(w, y)$ against geometric optics, which part of $F$ each LISA and LIGO source probes, and the Fisher constraints and ellipses |
-| `notebooks/02_fiona_vs_glworia.ipynb` | The validation against `glworia` on C24's four benchmarks: lens posteriors, agreement across all 14 parameters, and run cost |
-| `notebooks/03_mass_scans.ipynb` | Inference for CIS, ULA and PBH lenses at $M_{Lz} = 3$ to $1000\,M_\odot$: what the data constrain as the lens mass grows |
-| `notebooks/04_core_size_calibration.ipynb` | Fisher forecasts of the core size $x_c$ against the mass-scan posteriors, with the Fisher Gaussian restricted to the inference prior, and the SIDM cross-section bounds along the mass scan, with the lens redshift marginalized as in Tambalo et al. (2023), compared with other SIDM probes |
+| `notebooks/01_fisher_forecasts.ipynb` | Paper I: FIONA's $F(w)$, the Fisher-forecast sources and their LISA and LIGO constraints |
+| `notebooks/02_fiona_vs_glworia.ipynb` | Paper I: the validation against `glworia` on C24's four benchmarks, with the full corner plots and run cost |
+| `notebooks/03_mass_scans.ipynb` | Papers I and II: what a single lensed LIGO event measures, for the CIS, NFW, collapsed SIDM, ULA and PBH lenses, and the two Paper II tables |
+| `notebooks/04_core_size_calibration.ipynb` | Paper I: the Fisher forecast of the core radius against the mass-scan posteriors |
+| `notebooks/05_cdm_halos.ipynb` | Paper II: detectability and concentration of cold-dark-matter halos |
+| `notebooks/06_self_interacting_dm.ipynb` | Paper II: core-collapsed SIDM halos, their detectability, population limits and measurement of $\sigma/m$ |
+| `notebooks/07_ultralight_axions.ipynb` | Paper II: the axion-mass limit from the soliton, ULA detectability, LISA axion-mass forecasts and lensing rates |
+| `notebooks/08_primordial_black_holes.ipynb` | Paper II: PBH bounds from LIGO catalogs and LISA |
 
 ## Repository layout
 
@@ -75,8 +82,13 @@ infer_with_FIONA/
 │   ├── 2_convergence/          derive the quadrature schedule and the bGO switch; FIONA vs exact point lens
 │   ├── 3_table/                build and validate the F table; check the Fourier convention
 │   ├── 4_inference/            Bayesian inference drivers and posterior extraction
-│   ├── 5_figures/              the paper's posterior figures and the Fisher waveform figure
-│   └── 6_cdm_halos/            detectability of cold-dark-matter (NFW) halos, Sec. V A (see its README)
+│   ├── 5_figures/              posterior corner plots and the Fisher waveform figure
+│   ├── 6_cdm_halos/            detectability of cold-dark-matter (NFW) halos (see its README)
+│   ├── 7_sidm_collapse/        core-collapsed SIDM halos: detectability scans and post-processing
+│   ├── 8_populations/          lensing rates for LIGO and LISA source populations (SIDM, ULA)
+│   ├── 9_ula/                  ultralight-axion detectability and LISA axion-mass Fisher forecasts
+│   └── 10_pbh_population/      PBH bounds from source populations
+├── paper/                      one script per figure, table and quoted number of Papers I and II, and make_all.sh
 ├── data/                       inputs the code needs (described below)
 ├── notebooks/                  guided tours of the results
 ├── results/                    posterior samples of every run, and run statistics
@@ -97,7 +109,7 @@ infer_with_FIONA/
 | `data/fisher_waveforms.npz` | Lensed and unlensed strain of the Fisher sources, for the waveform figure. |
 | `data/core_fisher_LIGO_CIS.npz` | Fisher grid of $(\ln M_{Lz}, y, x_c)$ over core size, lens mass and source position for the LIGO inference benchmark, with bilby's default PSD as in the inference, used by notebook 04. |
 | `data/core_fisher_LISA_mbbh{1e4,1e5,1e6,1e7}_CIS.npz` | The same Fisher grid for the four LISA sources at $z_S = 3$ ($10^4+10^4$ to $10^7+10^7\,M_\odot$, last month before merger, full IMRPhenomD band, native SNR), used by notebook 04. |
-| `data/cdm/` | Post-processed CDM-halo detectability results (Sec. V A) and the native SNRs of the LISA sources (`scripts/6_cdm_halos/`). |
+| `data/cdm/` | Post-processed CDM-halo detectability results and the native SNRs of the LISA sources (`scripts/6_cdm_halos/`). |
 | `data/external_bounds/` | Literature bounds for the comparison figures, from PBHbounds (Kavanagh) and AxionLimits (O'Hare), MIT licensed, unchanged. |
 | `data/nufht_tables.cache` | Precomputed tables of the compiled NUFHT, which it otherwise regenerates in every process. |
 
@@ -265,7 +277,7 @@ Run labels keep the tags used during the work, so they match the shipped files.
 
 ## Citation
 
-If you use this code, please cite the paper above and the FIONA paper:
+If you use this code, please cite the papers above and the FIONA paper:
 
 ```bibtex
 @misc{FIONA,

@@ -13,5 +13,16 @@ import sys
 
 from infer_with_fiona import paths
 
-subprocess.run([sys.executable, str(paths.REPO_ROOT / 'scripts' / '5_figures' / 'plot_cis_full_corners.py'),
-                '--paper-names', '--out-dir', str(paths.FIGURES_DIR / 'paper')], check=True)
+FIG = paths.FIGURES_DIR / 'paper'
+NAMES = ['cis_full_strong', 'cis_full_weak_y1', 'cis_full_weak_y2', 'cis_full_weak_y3']
+
+
+def make(out_dir=FIG):
+    """Draw the four figures into out_dir and return the paths of the PNGs (strong, y = 1, 2, 3)."""
+    subprocess.run([sys.executable, str(paths.REPO_ROOT / 'scripts' / '5_figures' / 'plot_cis_full_corners.py'),
+                    '--paper-names', '--out-dir', str(out_dir)], check=True)
+    return [f'{out_dir}/{n}.png' for n in NAMES]
+
+
+if __name__ == '__main__':
+    make()

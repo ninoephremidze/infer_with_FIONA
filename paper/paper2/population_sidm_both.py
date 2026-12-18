@@ -61,36 +61,43 @@ def band(ax, z, t, w, col, lab, nb=10, zmax=None):
     ax.plot(zc, q[:, 1], color=col, lw=1.4, label=lab)
 
 
-with plt.rc_context({'font.size': 7, 'axes.labelsize': 8, 'xtick.direction': 'in', 'ytick.direction': 'in',
-                     'xtick.top': True, 'ytick.right': True}):
-    fig, (a1, a2) = plt.subplots(1, 2, figsize=(7.0, 3.0))
-    for k, lab, col in LIGO:
-        Q = pops[k]
-        if k.startswith('GWTC'):
-            a1.scatter(Q['z'], tau[k], s=4, color=col, lw=0, alpha=0.6, label=lab)
-        else:
-            band(a1, Q['z'], tau[k], np.ones_like(Q['z']), col, lab, nb=6 if 'O4' in k else 10, zmax=ZGRID_LIGO)
-    for m, lab, col in LISA:
-        band(a1, pops[m]['z'], tau[m], pops[m]['w'], col, lab)
-    a1.set(xscale='log', yscale='log', xlim=(0.04, 25), xlabel=r'source redshift $z_S$',
-           ylabel=r'$\tau$ per event at $\sigma/m=10^2\,$cm$^2\,$g$^{-1}$')
-    a1.text(0.04, 0.95, r'(a) $\xi_{\rm core}=0$', transform=a1.transAxes, va='top')
-    a1.text(0.09, 3e-5, 'LIGO', fontsize=8, ha='center', color='0.3')
-    a1.text(1.0, 1.5e-3, 'LISA', fontsize=8, ha='center', color='0.3')
-    for (d, lst) in (('LIGO', LIGO), ('LISA', LISA)):
-        for k, lab, col in lst:
-            key = k if d == 'LIGO' else KEY.format(k)
-            for xi, ls in ((0, '-'), (1, '--')):
-                a2.plot(SM, R[(d, xi)][key + '__N'], color=col, ls=ls, lw=(1.5 if d == 'LISA' else 1.3) if xi == 0 else 0.8)
-    a2.axhline(3, color='0.4', lw=0.9, ls=':')
-    a2.text(0.8, 4.0, r'$N_{\rm lens}=3$', color='0.4', fontsize=7, va='bottom')
-    a2.set(xscale='log', yscale='log', xlim=(SMIN, SMAX), ylim=(1e-5, 5e2), xlabel=r'$\sigma/m$ [cm$^2$ g$^{-1}$]',
-           ylabel=r'expected lensed events $N_{\rm lens}$')
-    a2.text(0.04, 0.95, '(b)', transform=a2.transAxes, va='top')
-    a2.legend([plt.Line2D([], [], color='0.4', lw=1.5, ls='-'), plt.Line2D([], [], color='0.4', lw=0.8, ls='--')],
-              [r'$\xi_{\rm core}=0$', r'$\xi_{\rm core}=1$'], loc='lower right', fontsize=6.5, frameon=False)
-    h, l = a1.get_legend_handles_labels()
-    fig.tight_layout()
-    fig.legend(h, l, loc='upper center', bbox_to_anchor=(0.5, 0.03), ncol=2, fontsize=6.5, frameon=False)
-    fig.savefig(OUT + '.png', dpi=300, bbox_inches='tight'); fig.savefig(OUT + '.pdf', bbox_inches='tight')
-print('wrote', OUT + '.png')
+def make():
+    """Draw the figure, write the PNG and PDF, and return the matplotlib figure."""
+    with plt.rc_context({'font.size': 7, 'axes.labelsize': 8, 'xtick.direction': 'in', 'ytick.direction': 'in',
+                         'xtick.top': True, 'ytick.right': True}):
+        fig, (a1, a2) = plt.subplots(1, 2, figsize=(7.0, 3.0))
+        for k, lab, col in LIGO:
+            Q = pops[k]
+            if k.startswith('GWTC'):
+                a1.scatter(Q['z'], tau[k], s=4, color=col, lw=0, alpha=0.6, label=lab)
+            else:
+                band(a1, Q['z'], tau[k], np.ones_like(Q['z']), col, lab, nb=6 if 'O4' in k else 10, zmax=ZGRID_LIGO)
+        for m, lab, col in LISA:
+            band(a1, pops[m]['z'], tau[m], pops[m]['w'], col, lab)
+        a1.set(xscale='log', yscale='log', xlim=(0.04, 25), xlabel=r'source redshift $z_S$',
+               ylabel=r'$\tau$ per event at $\sigma/m=10^2\,$cm$^2\,$g$^{-1}$')
+        a1.text(0.04, 0.95, r'(a) $\xi_{\rm core}=0$', transform=a1.transAxes, va='top')
+        a1.text(0.09, 3e-5, 'LIGO', fontsize=8, ha='center', color='0.3')
+        a1.text(1.0, 1.5e-3, 'LISA', fontsize=8, ha='center', color='0.3')
+        for (d, lst) in (('LIGO', LIGO), ('LISA', LISA)):
+            for k, lab, col in lst:
+                key = k if d == 'LIGO' else KEY.format(k)
+                for xi, ls in ((0, '-'), (1, '--')):
+                    a2.plot(SM, R[(d, xi)][key + '__N'], color=col, ls=ls, lw=(1.5 if d == 'LISA' else 1.3) if xi == 0 else 0.8)
+        a2.axhline(3, color='0.4', lw=0.9, ls=':')
+        a2.text(0.8, 4.0, r'$N_{\rm lens}=3$', color='0.4', fontsize=7, va='bottom')
+        a2.set(xscale='log', yscale='log', xlim=(SMIN, SMAX), ylim=(1e-5, 5e2), xlabel=r'$\sigma/m$ [cm$^2$ g$^{-1}$]',
+               ylabel=r'expected lensed events $N_{\rm lens}$')
+        a2.text(0.04, 0.95, '(b)', transform=a2.transAxes, va='top')
+        a2.legend([plt.Line2D([], [], color='0.4', lw=1.5, ls='-'), plt.Line2D([], [], color='0.4', lw=0.8, ls='--')],
+                  [r'$\xi_{\rm core}=0$', r'$\xi_{\rm core}=1$'], loc='lower right', fontsize=6.5, frameon=False)
+        h, l = a1.get_legend_handles_labels()
+        fig.tight_layout()
+        fig.legend(h, l, loc='upper center', bbox_to_anchor=(0.5, 0.03), ncol=2, fontsize=6.5, frameon=False)
+        fig.savefig(OUT + '.png', dpi=300, bbox_inches='tight'); fig.savefig(OUT + '.pdf', bbox_inches='tight')
+    print('wrote', OUT + '.png')
+    return fig
+
+
+if __name__ == '__main__':
+    make()

@@ -12,5 +12,15 @@ import sys
 
 from infer_with_fiona import paths
 
-subprocess.run([sys.executable, str(paths.REPO_ROOT / 'scripts' / '1_fisher' / 'fisher_forecasts.py'), 'plot',
-                '--native', '--exclude', 'SMBHB_1e8', '--out-dir', str(paths.FIGURES_DIR / 'paper')], check=True)
+FIG = paths.FIGURES_DIR / 'paper'
+
+
+def make(out_dir=FIG):
+    """Draw both figures into out_dir and return the paths of the two PNGs (LISA, LIGO)."""
+    subprocess.run([sys.executable, str(paths.REPO_ROOT / 'scripts' / '1_fisher' / 'fisher_forecasts.py'), 'plot',
+                    '--native', '--exclude', 'SMBHB_1e8', '--out-dir', str(out_dir)], check=True)
+    return [f'{out_dir}/fisher_lisa.png', f'{out_dir}/fisher_ligo.png']
+
+
+if __name__ == '__main__':
+    make()

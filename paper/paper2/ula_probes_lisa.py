@@ -63,62 +63,71 @@ def ligo_ma_limit():
     return float(f'{lim:.2g}')
 
 
-M_LIGO = ligo_ma_limit()
 
-R = {}
-for mb in MB:
-    G = np.load(HERE / f'fisher_soliton_LISA_mbbh{mb}.npz')
-    MS, RS, YS = G['M_Lz'], G['r_s'], G['y']; k = list(YS).index(0.3)
-    rows = []
-    for j, rs in enumerate(RS):
-        for i, M in enumerate(MS):
-            C = G['cov'][i, j, k]
-            g = np.array([np.log(ma(rs, M * 1.001) / ma(rs, M / 1.001)) / (2 * np.log(1.001)), 0.0,
-                          np.log(ma(rs * 1.001, M) / ma(rs / 1.001, M)) / (rs * (1.001 - 1 / 1.001))])
-            s = float(np.sqrt(g @ C @ g)); srs = float(np.sqrt(C[2, 2]))
-            if np.isfinite(srs) and rs > 2 * srs:
-                rows.append((M, rs, ma(rs, M), s))
-    R[mb] = (np.array(rows), float(G['snr_unlensed']))
-    r = R[mb][0]
-    print(f'{mb}: rho {R[mb][1]:.0f}, resolved m_a {r[:,2].min():.2g}-{r[:,2].max():.2g} eV, '
-          f'sigma(ln m_a) median {np.median(r[:,3]):.3f} range {r[:,3].min():.4f}-{r[:,3].max():.2f}')
 
-XMIN, XMAX = 1e-27, 1e-10
-sr = np.loadtxt(EXT / 'AxionLimits' / 'BlackHoleSpins_noSI.txt')
-SR = [(sr[i, 0], sr[i + 2, 0]) for i in range(0, len(sr), 4)]
-ROWS = []   # (label, intervals, colour, style, note)
-for mb in MB[::-1]:
-    r, rho = R[mb]
-    ROWS.append((f'LISA {LAB[mb]} (this work)', [(r[:, 2].min(), r[:, 2].max())], COL[mb], 'meas',
-                 rf'$\sigma(m_a)/m_a\approx{100*np.median(r[:,3]):.1f}\%$'))
-ROWS.append(('LIGO, soliton lens (this work)', [(XMIN, M_LIGO)], 'k', 'hatch', r'$M_{Lz}=1000\,M_\odot$'))
-for lab, m, col in [('ultra-faint dwarfs (Dalal & Kravtsov 22)', 3e-19, 'tab:red'),
-                    (r'Lyman-$\alpha$ forest (Rogers & Peiris 21)', 2e-20, 'tab:orange'),
-                    ('Milky Way satellites (Nadler+21)', 2.9e-21, 'tab:green'),
-                    ('CMB + galaxy clustering (Hlozek+15)', 10 ** -25.5, 'tab:purple')]:
-    ROWS.append((lab, [(1e-32 if 'CMB' in lab else XMIN, m)], col, 'fill', ''))
-ROWS.append(('black-hole superradiance (Stott 20)', SR, '0.45', 'fill', ''))
-with plt.rc_context({'font.size': 9, 'axes.labelsize': 10, 'xtick.direction': 'in', 'xtick.top': True}):
-    fig, ax = plt.subplots(figsize=(7.0, 0.32 * len(ROWS) + 0.9))
-    for i, (lab, iv, col, sty, note) in enumerate(ROWS):
-        y = len(ROWS) - 1 - i
-        for lo, hi in iv:
-            lo, hi = max(lo, XMIN), min(hi, XMAX)
-            if sty == 'fill':
-                ax.add_patch(plt.Rectangle((lo, y - 0.3), hi - lo, 0.6, color=col, alpha=0.45, lw=0))
-            elif sty == 'hatch':
-                ax.add_patch(plt.Rectangle((lo, y - 0.3), hi - lo, 0.6, facecolor='none', edgecolor=col, hatch='////', lw=0))
-            else:   # measured range: solid outlined bar
-                ax.add_patch(plt.Rectangle((lo, y - 0.22), hi - lo, 0.44, facecolor=col, edgecolor=col, alpha=0.8, lw=0.8))
-            if len(iv) == 1 and sty != 'meas':
-                ax.plot([hi, hi], [y - 0.36, y + 0.36], color=col, lw=2)
-        if note:
-            ax.text(iv[-1][1] * 3, y, note, va='center', fontsize=6.5, color=col)
-    ax.axhline(len(ROWS) - 4.5, color='0.7', lw=0.6)
-    ax.set_yticks(range(len(ROWS))); ax.set_yticklabels([r[0] for r in ROWS[::-1]], fontsize=8)
-    ax.set(xscale='log', xlim=(XMIN, XMAX), ylim=(-0.6, len(ROWS) - 0.4), xlabel=r'$m_a$ [eV]')
-    ax.tick_params(axis='y', length=0); ax.grid(alpha=0.25, axis='x', which='major')
-    fig.tight_layout()
-    FIG.mkdir(parents=True, exist_ok=True)
-    fig.savefig(FIG / 'ula_probes_lisa.png', dpi=300, bbox_inches='tight')
-print('wrote', FIG / 'ula_probes_lisa.png')
+def make():
+    """Compute and draw the figure, write it to outputs/figures/paper/, and return the matplotlib figure."""
+    M_LIGO = ligo_ma_limit()
+
+    R = {}
+    for mb in MB:
+        G = np.load(HERE / f'fisher_soliton_LISA_mbbh{mb}.npz')
+        MS, RS, YS = G['M_Lz'], G['r_s'], G['y']; k = list(YS).index(0.3)
+        rows = []
+        for j, rs in enumerate(RS):
+            for i, M in enumerate(MS):
+                C = G['cov'][i, j, k]
+                g = np.array([np.log(ma(rs, M * 1.001) / ma(rs, M / 1.001)) / (2 * np.log(1.001)), 0.0,
+                              np.log(ma(rs * 1.001, M) / ma(rs / 1.001, M)) / (rs * (1.001 - 1 / 1.001))])
+                s = float(np.sqrt(g @ C @ g)); srs = float(np.sqrt(C[2, 2]))
+                if np.isfinite(srs) and rs > 2 * srs:
+                    rows.append((M, rs, ma(rs, M), s))
+        R[mb] = (np.array(rows), float(G['snr_unlensed']))
+        r = R[mb][0]
+        print(f'{mb}: rho {R[mb][1]:.0f}, resolved m_a {r[:,2].min():.2g}-{r[:,2].max():.2g} eV, '
+              f'sigma(ln m_a) median {np.median(r[:,3]):.3f} range {r[:,3].min():.4f}-{r[:,3].max():.2f}')
+
+    XMIN, XMAX = 1e-27, 1e-10
+    sr = np.loadtxt(EXT / 'AxionLimits' / 'BlackHoleSpins_noSI.txt')
+    SR = [(sr[i, 0], sr[i + 2, 0]) for i in range(0, len(sr), 4)]
+    ROWS = []   # (label, intervals, colour, style, note)
+    for mb in MB[::-1]:
+        r, rho = R[mb]
+        ROWS.append((f'LISA {LAB[mb]} (this work)', [(r[:, 2].min(), r[:, 2].max())], COL[mb], 'meas',
+                     rf'$\sigma(m_a)/m_a\approx{100*np.median(r[:,3]):.1f}\%$'))
+    ROWS.append(('LIGO, soliton lens (this work)', [(XMIN, M_LIGO)], 'k', 'hatch', r'$M_{Lz}=1000\,M_\odot$'))
+    for lab, m, col in [('ultra-faint dwarfs (Dalal & Kravtsov 22)', 3e-19, 'tab:red'),
+                        (r'Lyman-$\alpha$ forest (Rogers & Peiris 21)', 2e-20, 'tab:orange'),
+                        ('Milky Way satellites (Nadler+21)', 2.9e-21, 'tab:green'),
+                        ('CMB + galaxy clustering (Hlozek+15)', 10 ** -25.5, 'tab:purple')]:
+        ROWS.append((lab, [(1e-32 if 'CMB' in lab else XMIN, m)], col, 'fill', ''))
+    ROWS.append(('black-hole superradiance (Stott 20)', SR, '0.45', 'fill', ''))
+    with plt.rc_context({'font.size': 9, 'axes.labelsize': 10, 'xtick.direction': 'in', 'xtick.top': True}):
+        fig, ax = plt.subplots(figsize=(7.0, 0.32 * len(ROWS) + 0.9))
+        for i, (lab, iv, col, sty, note) in enumerate(ROWS):
+            y = len(ROWS) - 1 - i
+            for lo, hi in iv:
+                lo, hi = max(lo, XMIN), min(hi, XMAX)
+                if sty == 'fill':
+                    ax.add_patch(plt.Rectangle((lo, y - 0.3), hi - lo, 0.6, color=col, alpha=0.45, lw=0))
+                elif sty == 'hatch':
+                    ax.add_patch(plt.Rectangle((lo, y - 0.3), hi - lo, 0.6, facecolor='none', edgecolor=col, hatch='////', lw=0))
+                else:   # measured range: solid outlined bar
+                    ax.add_patch(plt.Rectangle((lo, y - 0.22), hi - lo, 0.44, facecolor=col, edgecolor=col, alpha=0.8, lw=0.8))
+                if len(iv) == 1 and sty != 'meas':
+                    ax.plot([hi, hi], [y - 0.36, y + 0.36], color=col, lw=2)
+            if note:
+                ax.text(iv[-1][1] * 3, y, note, va='center', fontsize=6.5, color=col)
+        ax.axhline(len(ROWS) - 4.5, color='0.7', lw=0.6)
+        ax.set_yticks(range(len(ROWS))); ax.set_yticklabels([r[0] for r in ROWS[::-1]], fontsize=8)
+        ax.set(xscale='log', xlim=(XMIN, XMAX), ylim=(-0.6, len(ROWS) - 0.4), xlabel=r'$m_a$ [eV]')
+        ax.tick_params(axis='y', length=0); ax.grid(alpha=0.25, axis='x', which='major')
+        fig.tight_layout()
+        FIG.mkdir(parents=True, exist_ok=True)
+        fig.savefig(FIG / 'ula_probes_lisa.png', dpi=300, bbox_inches='tight')
+    print('wrote', FIG / 'ula_probes_lisa.png')
+    return fig
+
+
+if __name__ == '__main__':
+    make()

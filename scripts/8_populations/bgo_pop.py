@@ -15,7 +15,9 @@ Slurm: slurm/bgo_pop_src.sh (all 9 slices of one source) or slurm/bgo_pop.sh (on
 The paper's grids (2026-12-04) were made with the SIDM path of this file as it is now: the later edits (LENS=nfw/ula,
 POP_OUT, SPAN_NARROW env, RESUME) leave LENS=collapsed (the default) unchanged. The source is normalized to rho = 1, so
 the constant factors of the LISA PSD (the 2026-12-04 20/3 fix and the 4/5 inclination average) do not enter d_det.
-LENS=ula needs ula_lens.py (copied from the ULA scan); LENS=nfw and ula are not used by the paper's population figures.
+LENS=ula needs ula_lens.py (copied from the ULA scan). LENS=nfw and ula are not used by the paper's population figures.
+The LENS=ula grids (MA env, with W_BGO=300 SPAN_NARROW=0, made 2026-12-08 before the RESUME edit, which does not change
+the results) feed pop_tau.py for the ULA population numbers of Paper II.
 """
 import finufft  # noqa: F401 -- must precede any fiona import
 import os, sys, time

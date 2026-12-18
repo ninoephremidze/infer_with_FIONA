@@ -41,24 +41,33 @@ MG = np.geomspace(1e-1, 1e12, 1500)
 
 E = np.load(D / 'pbh_pop_exact.npz')
 MP = E['MP']
-with plt.rc_context({'font.size': 9, 'axes.labelsize': 10, 'xtick.direction': 'in', 'ytick.direction': 'in',
-                     'xtick.top': True, 'ytick.right': True}):
-    fig, ax = plt.subplots(figsize=(7.0, 4.0))
-    for lab, col, files in GROUPS:                       # each bound as its own curve, as in Carr et al. 2026
-        for q, fn in enumerate(files):
-            b = np.loadtxt(C26 / f'{fn}.dat'); b = b[np.argsort(b[:, 0])]
-            m, f = 10 ** b[:, 0], 10 ** b[:, 1]
-            ax.plot(m, f, '-', color=col, lw=1.6, alpha=0.45, label=lab if q == 0 else None)
-            ax.fill_between(m, f, 1e3, color=col, alpha=0.06, lw=0)
-    for key, lab, col, ls in OURS:
-        f = E['fexact'][list(E['labels']).index(key)]           # exact Poisson bound (pbh_pop_exact.py)
-        ok = np.isfinite(f) & (f < 10)
-        ax.plot(MP[ok], f[ok], ls, color=col, lw=1.6, label=lab)
-    ax.set(xscale='log', yscale='log', xlim=(1, 1e10), ylim=(1e-5, 1), xlabel=r'$M_{\rm PBH}\ [M_\odot]$',
-           ylabel=r'$f_{\rm PBH}$')
-    ax.set_xticks([1, 1e2, 1e4, 1e6, 1e8, 1e10])
-    ax.legend(fontsize=7.5, frameon=False, loc='upper center', bbox_to_anchor=(0.5, -0.21), ncol=3, handlelength=2.2,
-              columnspacing=1.5)
-    fig.tight_layout()
-    fig.savefig(OUT + '.png', dpi=300, bbox_inches='tight'); fig.savefig(OUT + '.pdf', bbox_inches='tight')
-print('wrote', OUT)
+
+
+def make():
+    """Draw the figure, write the PNG and PDF, and return the matplotlib figure."""
+    with plt.rc_context({'font.size': 9, 'axes.labelsize': 10, 'xtick.direction': 'in', 'ytick.direction': 'in',
+                         'xtick.top': True, 'ytick.right': True}):
+        fig, ax = plt.subplots(figsize=(7.0, 4.0))
+        for lab, col, files in GROUPS:                       # each bound as its own curve, as in Carr et al. 2026
+            for q, fn in enumerate(files):
+                b = np.loadtxt(C26 / f'{fn}.dat'); b = b[np.argsort(b[:, 0])]
+                m, f = 10 ** b[:, 0], 10 ** b[:, 1]
+                ax.plot(m, f, '-', color=col, lw=1.6, alpha=0.45, label=lab if q == 0 else None)
+                ax.fill_between(m, f, 1e3, color=col, alpha=0.06, lw=0)
+        for key, lab, col, ls in OURS:
+            f = E['fexact'][list(E['labels']).index(key)]           # exact Poisson bound (pbh_pop_exact.py)
+            ok = np.isfinite(f) & (f < 10)
+            ax.plot(MP[ok], f[ok], ls, color=col, lw=1.6, label=lab)
+        ax.set(xscale='log', yscale='log', xlim=(1, 1e10), ylim=(1e-5, 1), xlabel=r'$M_{\rm PBH}\ [M_\odot]$',
+               ylabel=r'$f_{\rm PBH}$')
+        ax.set_xticks([1, 1e2, 1e4, 1e6, 1e8, 1e10])
+        ax.legend(fontsize=7.5, frameon=False, loc='upper center', bbox_to_anchor=(0.5, -0.21), ncol=3, handlelength=2.2,
+                  columnspacing=1.5)
+        fig.tight_layout()
+        fig.savefig(OUT + '.png', dpi=300, bbox_inches='tight'); fig.savefig(OUT + '.pdf', bbox_inches='tight')
+    print('wrote', OUT)
+    return fig
+
+
+if __name__ == '__main__':
+    make()

@@ -18,12 +18,11 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from infer_with_fiona import paths, posteriors
 
-FIG = str(paths.FIGURES_DIR / 'paper')
+FIG0 = str(paths.FIGURES_DIR / 'paper')
 MASSES = [3, 10, 30, 100, 300, 1000]
 XC_TRUE, Y_TRUE = 0.02, 0.3
 LNM_BOX, Y_BOX, XC_BOX = (np.log(0.1), np.log(2000.0)), (0.1, 5.0), (0.0, 1.0)   # prior box of the inference
 Z = np.random.default_rng(1).standard_normal((400000, 3))
-pe_std = {m: posteriors.load_fiona(posteriors.fiona_label('CIS', Y_TRUE, XC_TRUE, mlz=m))[0]['lp'].std() for m in MASSES}
 
 
 def truncated_std(cov, truth):
@@ -43,23 +42,33 @@ def fisher_curve(fn):
     return [10 ** np.interp(np.log10(m), np.log10(M), np.log10(tr)) for m in MASSES]
 
 
-T = pd.DataFrame({'M_Lz': MASSES, 'posterior': [pe_std[m] for m in MASSES],
-                  'Fisher bilby PSD': fisher_curve(paths.CORE_FISHER_GRID)})
-T['post/Fisher bilby'] = T['posterior'] / T['Fisher bilby PSD']
-os.makedirs(FIG, exist_ok=True)
-T.to_csv(f'{FIG}/core_calibration_width_table.csv', index=False)
-print(T.round(4).to_string(index=False))
+def make(out_dir=FIG0):
+    """Compute the widths, write the table and the figure into out_dir, and return (table, path of the PNG)."""
+    FIG = str(out_dir)
+    pe_std = {m: posteriors.load_fiona(posteriors.fiona_label('CIS', Y_TRUE, XC_TRUE, mlz=m))[0]['lp'].std()
+              for m in MASSES}
+    T = pd.DataFrame({'M_Lz': MASSES, 'posterior': [pe_std[m] for m in MASSES],
+                      'Fisher bilby PSD': fisher_curve(paths.CORE_FISHER_GRID)})
+    T['post/Fisher bilby'] = T['posterior'] / T['Fisher bilby PSD']
+    os.makedirs(FIG, exist_ok=True)
+    T.to_csv(f'{FIG}/core_calibration_width_table.csv', index=False)
+    print(T.round(4).to_string(index=False))
 
-STY = {'font.size': 8, 'axes.labelsize': 9, 'legend.fontsize': 7.5, 'xtick.direction': 'in',
-       'ytick.direction': 'in', 'xtick.top': True, 'ytick.right': True}
-with plt.rc_context(STY):
-    fig, ax = plt.subplots(figsize=(3.4, 2.6))
-    ax.axhline(1 / np.sqrt(12), color='0.6', ls=':', lw=1, label='flat prior')
-    ax.loglog(T['M_Lz'], T['posterior'], 'o-', color='k', ms=4, lw=1.3, label='posterior')
-    ax.loglog(T['M_Lz'], T['Fisher bilby PSD'], 's--', color='tab:blue', ms=4, lw=1.3, label='Fisher, truncated to prior')
-    ax.set(xlabel=r'$M_{Lz}\ [M_\odot]$', ylabel=r'standard deviation of $x_c$')
-    ax.legend(frameon=False, loc='lower left')
-    fig.tight_layout()
-    fig.savefig(f'{FIG}/core_calibration_width.png', dpi=300, bbox_inches='tight')
-    plt.close(fig)
-print(f'wrote {FIG}/core_calibration_width.png')
+    STY = {'font.size': 8, 'axes.labelsize': 9, 'legend.fontsize': 7.5, 'xtick.direction': 'in',
+           'ytick.direction': 'in', 'xtick.top': True, 'ytick.right': True}
+    with plt.rc_context(STY):
+        fig, ax = plt.subplots(figsize=(3.4, 2.6))
+        ax.axhline(1 / np.sqrt(12), color='0.6', ls=':', lw=1, label='flat prior')
+        ax.loglog(T['M_Lz'], T['posterior'], 'o-', color='k', ms=4, lw=1.3, label='posterior')
+        ax.loglog(T['M_Lz'], T['Fisher bilby PSD'], 's--', color='tab:blue', ms=4, lw=1.3, label='Fisher, truncated to prior')
+        ax.set(xlabel=r'$M_{Lz}\ [M_\odot]$', ylabel=r'standard deviation of $x_c$')
+        ax.legend(frameon=False, loc='lower left')
+        fig.tight_layout()
+        fig.savefig(f'{FIG}/core_calibration_width.png', dpi=300, bbox_inches='tight')
+        plt.close(fig)
+    print(f'wrote {FIG}/core_calibration_width.png')
+    return T, f'{FIG}/core_calibration_width.png'
+
+
+if __name__ == '__main__':
+    make()

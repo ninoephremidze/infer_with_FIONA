@@ -71,49 +71,58 @@ def m_a(mlz, rs, zl):
 PUB = {'font.size': 8, 'axes.labelsize': 9, 'legend.fontsize': 7.5, 'xtick.direction': 'in', 'ytick.direction': 'in',
        'xtick.top': True, 'ytick.right': True}
 COL = '#5b2a86'
-m, rs = 1000, 0.5
-s, _ = load('ULA', rs, mlz=m)
 
-# marginal likelihood of r_s (flat prior): reflected KDE on [LO, HI], and the Bayesian 95% lower limit on m_a
-rng = np.random.default_rng(11)
-LO, HI, BW = 0.01, 1.0, 0.04
-r = np.linspace(LO, HI, 400)
-x = s['lp']
-kde = sum(np.exp(-0.5 * ((r[:, None] - xx[None, :]) / BW) ** 2).sum(1) for xx in (x, 2 * LO - x, 2 * HI - x))
-Lr = kde / kde.max()
-idx = rng.integers(0, len(x), 4000); zl = draw_zl(len(idx), rng)      # (draws kept to follow the notebook's order)
-bayes = np.log10(np.percentile(m_a(s['MLz'], x, draw_zl(len(x), rng)), 5))
 
-dens = Lr / trapz(Lr, r)                                      # posterior density of r_s (normalized on the prior range)
-prior = 1.0 / (HI - LO)
-mlz_med, zl_med = np.median(s['MLz']), np.median(draw_zl(200000, rng))
-rg = np.linspace(LO, HI, 2000); mg = m_a(mlz_med, rg, zl_med)        # decreasing in r_s
+def make():
+    """Compute and draw the figure, write it to outputs/figures/paper/, and return the matplotlib figure."""
+    m, rs = 1000, 0.5
+    s, _ = load('ULA', rs, mlz=m)
 
-dens_g = np.interp(rg, r, dens)
-jac = np.abs(np.gradient(rg, mg / 1e-17))                  # |dr_s/dm_a|, m_a in 1e-17 eV
-mx = mg / 1e-17
-pm, prm = dens_g * jac, prior * jac
-m_lim = 10 ** bayes / 1e-17; m_tru = m_a(mlz_med, rs, zl_med) / 1e-17
-X0, X1 = mx.min(), 2.5
-print(f'Bayesian 95% lower limit m_a > {10 ** bayes:.3e} eV; injected (median M_Lz, z_L) {m_tru * 1e-17:.3e} eV; '
-      f'top axis at M_Lz = {mlz_med:.0f}, z_L = {zl_med:.3f}')
-with plt.rc_context(PUB):
-    fig, ax = plt.subplots(figsize=(3.4, 2.6))
-    top_y = 1.15 * pm.max()
-    ax.axvspan(X0, m_lim, color='0.85', lw=0, zorder=0, label='excluded (95%)')
-    ax.plot(mx, pm, color=COL, lw=1.4, label='posterior')
-    ax.plot(mx, prm, color='0.4', ls=':', lw=1.0, label='prior')
-    ax.axvline(m_tru, color='k', ls='--', lw=0.9, label='injected')
-    ax.set(xlim=(X0, X1), ylim=(0, top_y), xlabel=r'$m_a\,[10^{-17}\,{\rm eV}]$', ylabel=r'$p(m_a)$')
-    ax.legend(frameon=False, loc='upper right')
-    top = ax.twiny(); top.set_xlim(ax.get_xlim())
-    RT = [0.8, 0.5, 0.3, 0.2, 0.1]
-    top.set_xticks([m_a(mlz_med, t, zl_med) / 1e-17 for t in RT]); top.set_xticklabels([f'{t:g}' for t in RT])
-    top.set_xlabel(r'soliton size $r_s^{\rm ULA}$'); top.tick_params(direction='in')
-    ax.tick_params(top=False)
-    fig.tight_layout()
-    FIG.mkdir(parents=True, exist_ok=True)
-    for ext in ('png', 'pdf'):
-        fig.savefig(FIG / f'ula_soliton_ma_density.{ext}', dpi=300, bbox_inches='tight')
-    plt.close(fig)
-print('wrote', FIG / 'ula_soliton_ma_density.png')
+    # marginal likelihood of r_s (flat prior): reflected KDE on [LO, HI], and the Bayesian 95% lower limit on m_a
+    rng = np.random.default_rng(11)
+    LO, HI, BW = 0.01, 1.0, 0.04
+    r = np.linspace(LO, HI, 400)
+    x = s['lp']
+    kde = sum(np.exp(-0.5 * ((r[:, None] - xx[None, :]) / BW) ** 2).sum(1) for xx in (x, 2 * LO - x, 2 * HI - x))
+    Lr = kde / kde.max()
+    idx = rng.integers(0, len(x), 4000); zl = draw_zl(len(idx), rng)      # (draws kept to follow the notebook's order)
+    bayes = np.log10(np.percentile(m_a(s['MLz'], x, draw_zl(len(x), rng)), 5))
+
+    dens = Lr / trapz(Lr, r)                                      # posterior density of r_s (normalized on the prior range)
+    prior = 1.0 / (HI - LO)
+    mlz_med, zl_med = np.median(s['MLz']), np.median(draw_zl(200000, rng))
+    rg = np.linspace(LO, HI, 2000); mg = m_a(mlz_med, rg, zl_med)        # decreasing in r_s
+
+    dens_g = np.interp(rg, r, dens)
+    jac = np.abs(np.gradient(rg, mg / 1e-17))                  # |dr_s/dm_a|, m_a in 1e-17 eV
+    mx = mg / 1e-17
+    pm, prm = dens_g * jac, prior * jac
+    m_lim = 10 ** bayes / 1e-17; m_tru = m_a(mlz_med, rs, zl_med) / 1e-17
+    X0, X1 = mx.min(), 2.5
+    print(f'Bayesian 95% lower limit m_a > {10 ** bayes:.3e} eV; injected (median M_Lz, z_L) {m_tru * 1e-17:.3e} eV; '
+          f'top axis at M_Lz = {mlz_med:.0f}, z_L = {zl_med:.3f}')
+    with plt.rc_context(PUB):
+        fig, ax = plt.subplots(figsize=(3.4, 2.6))
+        top_y = 1.15 * pm.max()
+        ax.axvspan(X0, m_lim, color='0.85', lw=0, zorder=0, label='excluded (95%)')
+        ax.plot(mx, pm, color=COL, lw=1.4, label='posterior')
+        ax.plot(mx, prm, color='0.4', ls=':', lw=1.0, label='prior')
+        ax.axvline(m_tru, color='k', ls='--', lw=0.9, label='injected')
+        ax.set(xlim=(X0, X1), ylim=(0, top_y), xlabel=r'$m_a\,[10^{-17}\,{\rm eV}]$', ylabel=r'$p(m_a)$')
+        ax.legend(frameon=False, loc='upper right')
+        top = ax.twiny(); top.set_xlim(ax.get_xlim())
+        RT = [0.8, 0.5, 0.3, 0.2, 0.1]
+        top.set_xticks([m_a(mlz_med, t, zl_med) / 1e-17 for t in RT]); top.set_xticklabels([f'{t:g}' for t in RT])
+        top.set_xlabel(r'soliton size $r_s^{\rm ULA}$'); top.tick_params(direction='in')
+        ax.tick_params(top=False)
+        fig.tight_layout()
+        FIG.mkdir(parents=True, exist_ok=True)
+        for ext in ('png', 'pdf'):
+            fig.savefig(FIG / f'ula_soliton_ma_density.{ext}', dpi=300, bbox_inches='tight')
+        plt.close(fig)
+    print('wrote', FIG / 'ula_soliton_ma_density.png')
+    return fig
+
+
+if __name__ == '__main__':
+    make()

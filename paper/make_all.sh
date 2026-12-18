@@ -17,7 +17,8 @@ for s in paper/paper1/fisher_waveforms.py paper/paper1/fisher_lisa_ligo.py paper
          paper/paper2/sidm_collapse_detect_psdfix.py paper/paper2/sidm_probes_population.py \
          paper/paper2/population_sidm_both.py paper/paper2/sidm_collapse_sigma_measure_population.py \
          paper/paper2/pbh_probes_population.py \
-         paper/paper2/table_dm_constraints.py paper/paper2/table_sidm_model_comparison.py; do
+         paper/paper2/table_dm_constraints.py paper/paper2/table_sidm_model_comparison.py \
+         paper/paper2/numbers_nfw_concentration.py paper/paper2/numbers_ula_population.py; do
     echo "== $s"; $PY "$s"
 done
 for s in paper/paper1/mass_scan_cis_wide.py paper/paper2/mass_scan_grid_noCIS.py; do

@@ -371,6 +371,7 @@ Inputs, all in `data/paper/populations/`:
 | `rho_max_{o4,aplus}.npz` | `populations.rho_max_table` (cache) | 14 kB each |
 | `halo_map.npz` | `halo_map.py` (Einstein-radius table for `halo_grid.py`) | 683 kB |
 | `bgo_pop.tar.gz` | the paper's 990 `bgo_pop.py` grid files (16 MB unpacked) | 5.4 MB |
+| `bgo_pop_ula_LISA.tar.gz`, `pop_tau_ula*_LISA.npz` | ULA grids and their `pop_tau.py` outputs (section 5) | 2.1 MB, 18 kB each |
 
 `sidm_probes_population.py` takes the literature table from `paper/paper2/_lit_bounds.py` (copied verbatim from the
 scratch `plot_probes_collapse.py` it exec'd).
@@ -435,6 +436,51 @@ Upstream, in order (scripts in `scripts/10_pbh_population/`):
 2. `PBH_POP_DIR=data/paper/populations/pbh_dchi2_pop python scripts/10_pbh_population/pbh_pop_bound.py`
    (to `outputs/pbh_population/pbh_pop_bound.npz`, a few minutes).
 3. `python scripts/10_pbh_population/pbh_pop_exact.py` (to `data/paper/populations/pbh_pop_exact.npz`).
+
+## 4. Numbers in the text: NFW kappa = 8 concentrations (Paper II, Section sec:cdm)
+
+```bash
+python paper/paper2/numbers_nfw_concentration.py
+```
+
+Prints, for the NFW kappa = 8 mass scan at z_L = 0.05, the injected M200 = 2e2-6e4 Msun and c200 = 1.6e4-6e3, the
+95% lower bound c200 > 6.2e3-8.6e3 up to M_Lz = 300 Msun, and the CDM concentration c200 of about 30 (colossus
+diemer19), and checks each against the tex ("matches paper: True"). Inputs: the shipped posteriors
+`results/posteriors/fiona/NFW_glworia_repro_mlz{3,...,1000}_kappa8_*_0.npz` (upstream: the NFW scan of the
+inference section above). The paper's bounds were computed on a random subsample of 2000 posterior samples per run
+(numpy `default_rng(0)`), which the script repeats. With all samples the bounds are 1-2% lower, c200 > 6.1e3-8.5e3
+(printed too).
+
+## 5. Numbers in the text: ULA lensed-event counts for LISA (Paper II, Section sec:ula)
+
+```bash
+python paper/paper2/numbers_ula_population.py
+```
+
+Prints the expected numbers of LISA events lensed by ULA halos in four years, per seed model, for m_a = 1e-20,
+1e-19 and 1e-18 eV (Q3_nod: 0.35, 0.44, 0.02, the other two models below 0.08), the 3 events needed for a 95%
+exclusion and the LIGO tau per event (about 1e-9), and checks them against the tex. Inputs:
+`data/paper/populations/pop_tau_ula{1e-20,1e-19,1e-18}_LISA.npz` (18 kB each) and `data/paper/ula_detect/final_BBH_30_*.npz`.
+
+Upstream (scripts in `scripts/8_populations/`):
+
+1. ULA population grids, `bgo_pop.py` with `LENS=ula`, for the 30 LISA sources of section 2 at xi_core = 0, per m_a:
+
+   ```bash
+   for MA in 1e-20 1e-19 1e-18; do
+     for M in 1e4 1e5 1e6 1e7 1e8; do for Z in 1 3 6 10 15 20; do
+       LENS=ula MA=$MA W_BGO=300 SPAN_NARROW=0 POP_OUT=outputs/populations/bgo_pop_ula$MA \
+         sbatch -J bpu_LISA_M${M}_z${Z}_$MA slurm/bgo_pop_src.sh LISA $M $Z 0; sleep 1
+     done; done
+   done
+   ```
+
+   Or unpack the paper's grids (270 files and 4 MB per m_a), 2.1 MB compressed:
+   `mkdir -p outputs/populations && tar xzf data/paper/populations/bgo_pop_ula_LISA.tar.gz -C outputs/populations`
+2. `python scripts/8_populations/pop_tau.py ula LISA <m_a>` for each m_a (about 10 s each, to `outputs/populations/`),
+   then copy `pop_tau_ula<m_a>_LISA.npz` to `data/paper/populations/`.
+
+Verification: on 2026-12-18 step 2 on the unpacked grids gave files identical in every array to the shipped ones.
 
 ## Not reproducible from the repository alone
 
