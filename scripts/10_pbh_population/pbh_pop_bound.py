@@ -86,7 +86,11 @@ def run(grid, Q, label, seed=0):
           f'f_PBH < {fmax[j]:.3g} at best (M_PBH {MP[j]:.3g}); f_PBH<1 for M_PBH in '
           + (f'[{MP[fmax < 1].min():.3g}, {MP[fmax < 1].max():.3g}]' if (fmax < 1).any() else 'none')
           + f' | events with y_max at grid edge: {nedge}', flush=True)
-    jb = int(np.argmin(fmax)); ymb = []
+    tm, hi = S / w.sum(), MP >= 1e6                # mean tau1 per event (Paper II, Section sec:pbh)
+    print(f'   mean tau1 per event: at M_PBH 1e3 {np.interp(np.log(1e3), np.log(MP), tm):.3g}, 1e6 '
+          f'{np.interp(np.log(1e6), np.log(MP), tm):.3g}, max {tm.max():.3g} at M_PBH {MP[np.argmax(tm)]:.3g}, '
+          f'M_PBH 1e6-1e10: {tm[hi].min():.3g}-{tm[hi].max():.3g}', flush=True)
+    jb =int(np.argmin(fmax)); ymb = []
     for i in idx:                                  # y_max at the best-bound mass, per event (diagnostic)
         X = dchi2_rho1(grid, Q['m1z'][i] + Q['m2z'][i], Q['z'][i]) * Q['snr'][i] ** 2
         ym, _ = T.y_max(DY, X, THR)

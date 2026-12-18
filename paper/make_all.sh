@@ -18,7 +18,25 @@ for s in paper/paper1/fisher_waveforms.py paper/paper1/fisher_lisa_ligo.py paper
          paper/paper2/population_sidm_both.py paper/paper2/sidm_collapse_sigma_measure_population.py \
          paper/paper2/pbh_probes_population.py \
          paper/paper2/table_dm_constraints.py paper/paper2/table_sidm_model_comparison.py \
-         paper/paper2/numbers_nfw_concentration.py paper/paper2/numbers_ula_population.py; do
+         paper/paper1/numbers_fisher_bands.py \
+         paper/paper1/numbers_fisher_step.py \
+         paper/paper1/numbers_fisher_timing.py \
+         paper/paper1/numbers_glworia_offsets.py \
+         paper/paper1/numbers_noise_identity.py \
+         paper/paper1/numbers_quadrature.py \
+         paper/paper1/numbers_table.py \
+         paper/paper1/numbers_time_reference.py \
+         paper/paper2/numbers_cdm_halos.py \
+         paper/paper2/numbers_nfw_concentration.py \
+         paper/paper2/numbers_nfw_kappa_edge.py \
+         paper/paper2/numbers_pbh.py \
+         paper/paper2/numbers_sidm_cis.py \
+         paper/paper2/numbers_sidm_collapse.py \
+         paper/paper2/numbers_sidm_population.py \
+         paper/paper2/numbers_single_event.py \
+         paper/paper2/numbers_ula_detect.py \
+         paper/paper2/numbers_ula_population.py \
+         paper/paper2/numbers_ula_soliton.py; do
     echo "== $s"; $PY "$s"
 done
 for s in paper/paper1/mass_scan_cis_wide.py paper/paper2/mass_scan_grid_noCIS.py; do

@@ -488,3 +488,512 @@ Verification: on 2026-12-18 step 2 on the unpacked grids gave files identical in
 - The FIONA raw scans behind `data/sidm_collapse/` (33 GB, see `scripts/7_sidm_collapse/README.md`).
 - The GWTC snapshot cannot be re-downloaded as is: the live GWOSC list (https://gwosc.org/eventapi/json/GWTC/) has 492
   events as of 2026-12-18, a superset of the shipped 391.
+
+## Numbers quoted in the text
+
+Every quoted number of both papers is printed by a `numbers_*.py` script in `paper/paper1/` or `paper/paper2/`, which
+compares it with the value written in the paper and prints `matches paper: True/False` per number and
+`all match paper: True/False` at the end. `paper/make_all.sh` runs them all. A few checks print False on purpose: they flag
+places where the paper text disagrees with the data, listed under "Mismatches" in the sections below.
+
+## Numbers in the text of Paper I
+
+Scripts (each has `make()` and prints "matches paper: True/False" per quoted number and "all match paper" at the end):
+
+- `paper/paper1/numbers_fisher_bands.py` (Secs. II C and III: bands in w, unlensed LIGO SNRs)
+- `paper/paper1/numbers_fisher_timing.py` (Abstract, Sec. III, Conclusions: Fisher wall time)
+- `paper/paper1/numbers_fisher_step.py` (Sec. III A: finite-difference step converged to 1%)
+- `paper/paper1/numbers_glworia_offsets.py` (Sec. IV C: agreement with glworia, source-parameter offsets)
+- `paper/paper1/numbers_table.py` (Sec. IV B and App. B: table size, build cost, lookup time, accuracy, self-checks)
+- `paper/paper1/numbers_quadrature.py` (App. B: derivation of the quadrature schedule)
+- `paper/paper1/numbers_time_reference.py` (App. A: time shift of the absolute Fermat reference)
+- `paper/paper1/numbers_noise_identity.py` (App. A: noise realization identical to glworia's and across bilby releases)
+
+New upstream scripts: `scripts/1_fisher/fisher_timing.py`, `scripts/1_fisher/fisher_step_convergence.py`,
+`scripts/3_table/time_table_lookup.py`. New data: `data/paper/paper1/` (6 small files, 46 kB in all, listed per section).
+
+All commands run from the repository root with `PYTHONPATH=src`. Each numbers script takes a few seconds on a login
+node (`numbers_noise_identity.py` about 10 s, it draws the noise with bilby).
+
+### Bands of the Fisher sources and unlensed LIGO SNRs (Secs. II C, III)
+
+```bash
+python paper/paper1/numbers_fisher_bands.py
+```
+
+Prints the band of each forecast source in w = 8 pi G M_Lz f / c^3 (starts 0.17-4.2, ends 21-250), the prior's w range
+(2.5e-4 to 254), c^3/(8 pi G Msun) = 8.1e3, and the unlensed LIGO SNRs (5.74 for the BNS to 107.2 for 60+60 Msun), and
+checks them against "w ~ 0.2-4 ... w ~ 20-250", "w = 250 ... w ~ 20-40", "6 to 107" and "w ~ 30 ... w ~ 50". Inputs:
+`data/fisher_waveforms.npz`, `data/fisher_covariances.npz` (upstream: `scripts/1_fisher/fisher_forecasts.py compute`,
+`scripts/5_figures/plot_fisher_waveforms.py compute`). Verification: the lensed LIGO SNR computed the same way
+reproduces the shipped `LIGO_*_snr` to 0.2%. Result: all match paper: True.
+
+### Fisher wall time (Abstract, Sec. III, Conclusions)
+
+```bash
+python paper/paper1/numbers_fisher_timing.py
+```
+
+Reads the paper's timing log, `data/paper/paper1/fisher_timing_paper_60303847.log` (586 B, the run of 2026-11-13 on one
+exclusive 112-core Intel Xeon Platinum 8480CL node of the sapphire partition, Slurm job 60303847, recovered from the
+scratch area), and checks "3-15 s" (2.6-14.9 s) per lens mass, "22-29 s" (22.1-28.5 s) for 100 source positions, and
+the abstract's O(10) s. It also prints the rerun `data/paper/paper1/fisher_timing_test_node.json` (3.7 kB) next to it.
+
+Upstream, the measurement itself (ported from the scratch script that made the paper's log):
+
+```bash
+srun -p test -N 1 -c 112 --exclusive --mem=200G -t 60 \
+    python scripts/1_fisher/fisher_timing.py --out data/paper/paper1/fisher_timing_test_node.json
+```
+
+112-core caveat. The FASRC test partition nodes are the same 112-core Xeon 8480CL (Sapphire Rapids) machines as the
+sapphire nodes of the paper's run, so the rerun is a like-for-like repeat. It was made on 2026-12-18 (job 3485708,
+holy8a24601, exclusive): 2.7-14.5 s and 22.3-28.7 s, within 0.4 s of the paper's numbers for every source. On another
+machine, or with fewer cores, the times scale roughly with the core count and are not comparable. The rerun is printed
+for information only and is not part of "all match paper". Result: all match paper: True.
+
+### Finite-difference step of the Fisher derivatives (Sec. III A)
+
+```bash
+python paper/paper1/numbers_fisher_step.py
+```
+
+Checks "step size eps ~ 2e-5, for which the forecasts are converged to within 1%". Input:
+`data/paper/paper1/fisher_step_convergence.json` (33 kB), made by
+
+```bash
+srun -p test -N 1 -c 112 --exclusive --mem=200G -t 60 \
+    python scripts/1_fisher/fisher_step_convergence.py --out data/paper/paper1/fisher_step_convergence.json
+```
+
+(about 5 minutes on 112 cores, job 3485708). It recomputes the Fisher matrix of all nine sources as
+`fisher_forecasts.py compute` does, at eps = 2e-5 with 1024 frequencies (reproduces `data/fisher_covariances.npz` to
+2e-13) and at eps = 5e-6, 1e-5, 4e-5 and 256, 2048 frequencies. Halving or doubling the step changes no sigma by more
+than 0.45% (the largest change is for the 10^6 binary, the others change by < 0.01%), so the claim holds. For reference,
+2048 frequencies agree with 1024 to 0.45%, but 256 frequencies are not enough for the 30+30 Msun binary (21%). The
+docstring of `fisher_forecasts.py` mentions a check "within 1% of 256 frequencies and 5e-6": that combined check does
+not hold for the 30+30 binary, but the paper quotes only the step. Result: all match paper: True.
+
+### Agreement with glworia and source-parameter offsets (Sec. IV C)
+
+```bash
+python paper/paper1/numbers_glworia_offsets.py
+```
+
+Port of cells 23 and 31 of the scratch notebook `0-fiona_vs_glworia_benchmarks.ipynb` (log10 M_Lz, offsets in units of
+each pipeline's posterior standard deviation, truth = `infer_with_fiona.posteriors.INJECTION`). Prints, for the
+strongly lensed case, (median - truth)/sigma of every source parameter in both pipelines: the largest are the phase
+(+2.07 / +2.01) and the chirp mass (+1.97 / +1.98), the same two in both pipelines, so "within 2.1 sigma" and
+"the largest offsets, in the phase and the chirp mass, are the same in both pipelines" hold. Also checks the lens
+offsets 0.80/0.35/0.34 sigma, the largest median difference 0.057 sigma ("0.06 sigma") and x_c 14% wider. Inputs: the
+shipped posteriors of the four benchmarks in `results/posteriors/{fiona,glworia}/`. Result: all match paper: False,
+because of the known width mismatch: "standard deviations agree to within 4%" is not reproduced (largest offset 6.5%
+for log10 M_Lz, 5.8% for a_1, both in the strongly lensed case, and larger with 68% interval widths).
+
+### Interpolation table (Sec. IV B, App. B)
+
+```bash
+python paper/paper1/numbers_table.py
+```
+
+Checks the table layout 201 x 201 x 8452 (rebuilt with `table.make_w_grid`), 5.5 GB ("5 GB"), 86 core-hours and
+0.9 ms per node from the 46 min build, the self-checks of the four benchmark runs (0.076%, 0.059%, 0.082%, 0.112%,
+from `data/paper/paper1/selfcheck_cis_benchmarks.log`, 2.4 kB, the first lines of the runs' Slurm logs 51188811/17/19/21
+with the scratch path shortened), and the lookup time from `data/paper/paper1/table_lookup_timing.json` (1.1 kB), made by
+
+```bash
+srun -p test -c 4 --mem=24G -t 20 python scripts/3_table/time_table_lookup.py \
+    --out data/paper/paper1/table_lookup_timing.json
+```
+
+Not checked from committed data: the 130-lens accuracy (median 0.03%, 95th percentile 0.2%, maximum 1.0%) and the
+~26% inside the caustic band. They come from `scripts/3_table/validate_table_cis.py` Stage B (job 48205398), whose
+output json was not kept, and redoing it needs the 46 min table build plus direct FIONA at 200 test lenses (hours on a
+112-core node). The README section 3 command writes `outputs/checks/table_validation_cis.json`, and if that file
+exists the script computes and checks the four numbers from it. The 46 min build time is likewise taken from the build
+record (2,777 s), not from a committed log. Result: all match paper: False, because of the lookup time (see the
+mismatch list).
+
+### Quadrature schedule (App. B)
+
+```bash
+python paper/paper1/numbers_quadrature.py
+```
+
+Checks 66 lenses (6 x_c x 11 y, read from `derive_quadrature_schedule.py`), 122 frequencies between w = 2e-4 and 254
+(its `--w-high-ext` grid rebuilt), n up to 1,024,000 certified against 512,000, the 15-25% tier-edge margin
+(`MARGIN_RISING = 1.15`, `MARGIN_FALLING = 1.25` in `src/infer_with_fiona/quadrature/schedule_cis.py`), the floor of 500
+nodes, and "about twice our analytic estimate": at the edge where the requirement reaches each tier, measured n over
+the script's first-principles `n_model(w, y = 5, 1e-3)` has median 1.78 (range 1.39-2.34, 19 tiers). The floor tier is
+the exception, 500 against a model window condition of 442 (500 is the smallest 250 x 2^k count above it). The
+derivation (job 48174280, hours on a 112-core node) and the independent check (job 48182125) are not rerun and their
+raw output no longer exists. The committed result is the tier table in `schedule_cis.py`. Rerun with
+`python scripts/2_convergence/derive_quadrature_schedule.py --n-ref 1024000 --w-high-ext` (README section 2).
+Result: all match paper: True.
+
+### Time reference (App. A)
+
+```bash
+python paper/paper1/numbers_time_reference.py
+```
+
+Computes dt = 4 G M_Lz phi_min / c^3 over the prior (phi_min from `amplification.phi_min_image`, caustic band
+excluded): -217 ms (M_Lz = 2000, y = 5, x_c = 0) to -0.001 ms, a span of 217 ms ("~200 ms"). Not checked: "a factor of
+three to four" more likelihood evaluations per iteration with the absolute reference. It was measured on superseded
+runs (jobs 48904411-14 against 49029033-37) whose output was removed by the scratch purge, and reproducing it needs a
+day-long benchmark run with `run_inference_cis.py --time-reference absolute`. Result: all match paper: True (for the
+time shift).
+
+### Noise realization (App. A)
+
+```bash
+python paper/paper1/numbers_noise_identity.py           # a few seconds
+python paper/paper1/numbers_noise_identity.py --scan    # redo the release scan (pip, network, ~3 min)
+```
+
+Checks that the four glworia benchmark configs request the same seed (1234), duration, sampling rate and start time as
+`run_inference_cis.py`, that the installed bilby draws the same H1+L1 noise (SHA-256 of the frequency-domain strain)
+through our call sequence and through glworia's `PE_full.py` call sequence, and that
+`data/paper/paper1/bilby_noise_fingerprints.json` (3.7 kB) holds one single fingerprint for all 16 bilby releases from
+2.1.2 to 2.8.1. The scan pip-installs each release without dependencies into `outputs/bilby_versions/` on top of the
+glow311 environment. Releases up to 2.4.0 import a scipy function removed in scipy 1.14, so scipy 1.13.1 is added to
+their directory (the noise comes from numpy's generator). Caveat: glworia's call sequence is replayed, glworia itself is
+not run (its released script needs its interpolation tables). Result: all match paper: True.
+
+### Per-number summary
+
+| Paper I quantity | computed | paper | match |
+|---|---|---|---|
+| Fisher time per lens mass | 2.6-14.9 s (rerun 2.7-14.5 s) | 3-15 s, O(10) s | True |
+| 100 source positions | 22.1-28.5 s (rerun 22.3-28.7 s) | 22-29 s | True |
+| step converged | max change 0.45% for eps x0.5, x2 | eps ~ 2e-5, 1% | True |
+| band starts / ends | 0.17-4.2 / 21-250 | 0.2-4 / 20-250 | True |
+| LISA band ends | 250, then 41, 22, 21 | 250, then 20-40 | True |
+| LIGO band ends | 43, 55, 43, then 28.5, 24.7 | ~50, then ~30 | True |
+| LIGO unlensed SNR | 5.74-107.2 | 6-107 | True |
+| source parameters (strong) | 2.07 sigma (phase), 1.97 (chirp mass), both pipelines | 2.1 sigma, phase and chirp mass | True |
+| width agreement | 6.5% (log10 M_Lz), 5.8% (a_1) | 4% | False |
+| tier-edge margin | 15%, 25% | 15-25% | True |
+| floor | 500 | ~500 | True |
+| measured / analytic | median 1.78 | about twice | True |
+| caustic-band error | not checked (output not kept) | ~26% | n/a |
+| 130-lens accuracy | not checked (output not kept) | 0.03% / 0.2% / 1.0% | n/a |
+| self-check at injections | 0.059-0.112% | below 0.11% | True (rounded) |
+| time shift span | 217 ms | ~200 ms | True |
+| evaluations per iteration | not checked (runs purged) | x3-4 | n/a |
+| table lookup | 0.26 ms (0.34 ms with bGO blend) | 0.4 ms | False |
+| noise identity | 1 fingerprint, 16 releases 2.1.2-2.8.1, ours = glworia's sequence | identical | True |
+| table size / cost | 5.5 GB, 85.9 core-hours, 0.91 ms per node | 5 GB, 86, ~1 ms | True |
+
+Mismatches and flags:
+
+1. Sec. IV C and Conclusions "standard deviations agree to within 4%": 6.5% (log10 M_Lz, strong) and 5.8% (a_1,
+   strong). The origin notebook shows 1.06 as well. Text should say "6%" (or "7%").
+2. Sec. IV B "returns F for a full frequency array in 0.4 ms": the current code takes 0.26 ms (0.34 ms with the bGO
+   blend). The 0.4 ms is the 0.44 ms that `validate_table_cis.py` printed in September. The statement errs on the slow
+   side, so the argument holds. Text could say "0.3 ms".
+3. App. B "below 0.11%": the largest self-check is 0.112%, which rounds to 0.11% but is not below it. "at most 0.11%"
+   would be exact.
+
+Scripts of this group (Paper II numbers of the text, CDM, NFW, single-event posteriors and ULA):
+
+- `paper/paper2/numbers_single_event.py`
+- `paper/paper2/numbers_nfw_kappa_edge.py`
+- `paper/paper2/numbers_cdm_halos.py`
+- `paper/paper2/numbers_ula_soliton.py`
+- `paper/paper2/numbers_ula_detect.py`
+
+All commands run from the repository root with `PYTHONPATH=src` and `~/.conda/envs/glow311/bin/python`. Each
+script has a `make()` function, prints every number next to the paper's value, one line "<label>: matches paper:
+True/False" per number, and "all match paper: True/False" at the end. Each runs in under 20 s on a login node.
+Checked on 2026-12-18 against `prd_draft/paper2_dm_constraints.tex`.
+
+
+### numbers_single_event (Paper II, Sections sec:mass_scans and sec:pbh)
+
+    python paper/paper2/numbers_single_event.py
+
+Numbers: NFW kappa > 2.2 at 3 Msun and > 6.3 at 300 Msun (2 sigma), 6.4 <= kappa <= 8.9 at 1000 Msun (1 sigma),
+collapsed SIDM at 100 Msun with y within 0.3 sigma and M_Lz 1.4 sigma low, PBH 2 sigma intervals [41-128] and
+[723-1154] Msun.
+
+Inputs: `results/posteriors/fiona/NFW_..._mlz{3,300,1000}_kappa8_..._0.npz`, `SIDM_..._mlz100_xi0_..._0.npz`,
+`PBH_..._mlz{100,1000}_..._0.npz`.
+
+Upstream: the shipped inference runs (`scripts/4_inference/run_inference_ula_pbh.py`, extracted with
+`scripts/4_inference/extract_posteriors.py --ship`).
+
+Verification: all 7 match (2.174, 6.306, 6.435-8.900, +0.329 and -1.382 sigma, 41.1-127.6, 722.5-1153.8). The SIDM y
+offset is +0.33 sigma, so "within 0.3 sigma" holds at the quoted precision only.
+
+
+### numbers_nfw_kappa_edge (Paper II, Section sec:mass_scans, NFW at 1000 Msun)
+
+    python paper/paper2/numbers_nfw_kappa_edge.py
+
+Numbers: "Below kappa ~ 5.9 the best-fitting M_Lz exceeds the upper edge of its prior, 2000 Msun, and the sharp lower
+edge of the M_Lz posterior near 630 Msun corresponds to kappa = 10". Computed from the posterior ridge (cubic fit of
+log10 M_Lz against kappa, residual 0.004 dex): it reaches M_Lz = 2000 at kappa = 5.85, where the kappa posterior ends
+(1st percentile 5.91, minimum 5.84), and gives M_Lz = 632 at kappa = 10, where the M_Lz posterior ends (minimum 628).
+
+Inputs: `results/posteriors/fiona/NFW_..._mlz1000_kappa8_..._0.npz`, `data/paper/cdm_ula/kappa_edge_check.json`
+(48 KB, supporting check only).
+
+Upstream of the json: `scripts/6_cdm_halos/nfw_kappa_edge_check.py` (port of `claude_scratch_tools/nfw/
+kappa_edge_check.py`, Slurm job 59059696 of 2026-11-08, about 1.5 h on 112 cores, needs the run's result.json and the
+NFWkappa table cache). It shows that the likelihood along kappa at the maximum-likelihood sample is the same from
+the table and from direct FIONA (largest difference 8.8 in ln L over a range of 8754), so the edge is not a table
+artifact. The shipped json is the scratch output, copied unchanged. Its (kappa, M_Lz) grid at fixed y does not give
+the paper's 5.9 (the best-fitting M_Lz at fixed y reaches 2000 only below kappa ~ 5), which is why the numbers are
+taken from the posterior ridge.
+
+Verification: all 4 checks match (5.85 and 5.91 round to 5.9, 628 and 632 round to 630).
+
+
+### numbers_cdm_halos (Paper II, Section sec:cdm, and the 30% statement of Section sec:ula)
+
+    python paper/paper2/numbers_cdm_halos.py
+
+Port of `claude_scratch_tools/cdm_imr_text/cdm_numbers.py` and `claude_scratch_tools/rate_audit/audit5.py`. Lens
+halfway to the source (z_L index 2), converged halos only, 3 sigma likelihood-ratio test.
+
+Inputs: `data/cdm/fiona_cdm_rate_post_SMBHB_{1e4,1e5,1e6,1e7}_imr.npz`, `data/cdm/fiona_cdm_LIGO_BBH_30_{steep_core,
+cis_x2}.npz`. Upstream: `scripts/6_cdm_halos/README.md`.
+
+| number (paper) | computed | match |
+|---|---|---|
+| every LIGO halo converged | all 99 (M200, b) converged | True |
+| LISA converged up to 1e10-1e12 | 1.8e10, 1.0e10, 5.6e10, 3.2e12 (1e4..1e7), for 0.3 <= b/r_F <= 3 | True (3.2e12 is log10 12.5, rounds to 1e12) |
+| b_max ~ 0.3-0.6 r_F at 1e8 | 0.34, 0.59 | True |
+| refit lowers Delta chi^2 by 3% and 16-21% | 2.8-3.3%, 15.8-21.0% (every converged detected halo, up to 1e10 and 5.6e10) | True |
+| b_max ~ 2-2.5 r_F at 1e10, both criteria | 2.00, 2.48 (3 sigma), 1.76, 2.02 (B >= 100) | True |
+| r_F 3-60 pc | 2.52-62.6 pc | True |
+| about two-thirds of tau from 1e8-1e9 | 0.61 (1e5), 0.56 (1e6) | False |
+| sigma(ln c200) marginalized over M200 > 3 for every detected halo | min 3.46 (1e5), 102 (1e6) at b = r_F, M200 <= 3.3e10 | True |
+| sigma(ln c200 \| M200) < 0.37 for nearly all detected | 6 of 6, 7 of 8 | True |
+| one-z_L tau within 30% of the full integral | ratio 1.10-1.16 (both binaries, three criteria) | True |
+
+Caveats printed by the script: sigma(ln c200) marginalized over M200 is 1.64 for the 1e5 binary at b = 0.3 r_F, and
+0.1 for the 1e6 binary at 5.6e10 Msun (converged and detected, above the 3.3e10 range of Fig. cdm_nfw_fisher), so
+"exceeds 3 for every detected halo" holds at b = r_F and M200 <= 3.3e10. With M200 <= 3.3e10 only, the refit range of
+the 1e6 binary would be 17-21%.
+
+
+### numbers_ula_soliton (Paper II, Sections sec:mass_scans and sec:ula)
+
+    python paper/paper2/numbers_ula_soliton.py
+
+Numbers: r_s < 0.65 (95%), the second noise realization (weaker maximum at r_s ~ 0.4, upper limit barely shifts),
+the coefficient 1.03e-17 eV of Eq. ma_soliton, soliton dominance (envelope mean convergence below 0.13, soliton
+94-99% of the mass within the Einstein radius), the ULANFW injection (m_a ~ 1e-17 eV, M200 ~ 4e8 Msun, soliton ~98%),
+the soliton-only fit of it (within 0.1 sigma, ln B = -0.6), the likelihood-ratio limit m_a > 9.9e-18 eV and its
++-12% z_L shift (port of `DMI/0-ula_resolvable_pe.ipynb` cell 14), and m_a > 9.1e-18 eV from the r_s = 0.1 and 0.3
+injections. The m_a conversion and P(z_L) are imported from `paper/paper2/ula_soliton_ma_density.py` with the same
+random sequence.
+
+Inputs: `results/posteriors/fiona/ULA_..._mlz1000_rs{0.1,0.3,0.5}_..._0.npz`, `ULA_..._mlz1000_rs0.5_..._seed5678_0.npz`
+(new, 750 KB), `ULA_..._mlz1000_rs0.5_..._injULANFW_0.npz`, `ULANFW_..._mlz1000_rs0.5_..._0.npz`,
+`data/paper/cdm_ula/soliton_dominance.json` (new, 27 KB).
+
+Upstream: `python scripts/9_ula/ship_seedcheck.py` (seed-5678 posterior from `outputs/runs/ULA_noise_seed_check/`,
+byte-identical on rerun) and `srun -p test -c 2 --mem=4G -t 30 python scripts/9_ula/soliton_dominance.py` (about
+8 min). See `scripts/9_ula/README.md`.
+
+| number (paper) | computed | match |
+|---|---|---|
+| r_s < 0.65 (95%) | 0.6535 | True |
+| second realization: weaker maximum at r_s ~ 0.4 | KDE maximum 0.424 (density 2.31, against 3.21 at 0.509 for seed 1234) | True |
+| upper limit barely shifts | 0.604 against 0.654 | True |
+| coefficient 1.03e-17 eV | 1.027e-17 | True |
+| envelope mean convergence below 0.13 (M200 <= 1e10) | 0.134 (0.128 for m_a <= 3e-16 eV) | False |
+| soliton 94-99% within xi_E | 94.0-99.4% (93.9-99.4% with the physical rho_c) | True |
+| ULANFW injection m_a ~ 1e-17, M200 ~ 4e8, ~98% | 1.06e-17 eV, 3.51e8, 97.8% | True |
+| soliton-only fit within 0.1 sigma | -0.060, +0.061, +0.023 sigma (M_Lz, y, r_s) | True |
+| ln B = -0.6 | -0.64 | True |
+| likelihood-ratio limit 9.9e-18 eV | 9.894e-18 | True |
+| z_L shift about +-12% | -10.4%, +13.7% (mean 12.0%) | True |
+| r_s = 0.1 and 0.3 give m_a > 9.1e-18 | 9.041e-18, 9.034e-18 (Bayesian 95%) | False |
+
+
+### numbers_ula_detect (Paper II, Section sec:ula)
+
+    python paper/paper2/numbers_ula_detect.py
+
+Inputs: `data/paper/ula_lisa_fisher/fisher_soliton_LISA_mbbh{1e4..1e7}.npz`, `data/paper/ula_detect/final_*.npz`.
+Upstream: `scripts/9_ula/README.md`. Uses the rules of `ula_probes_lisa.py` (resolved if r_s > 2 sigma(r_s), y = 0.3)
+and `ula_detect.py` (largest Delta chi^2 over 0.3 <= b/xi_0 <= 3, threshold 16.3).
+
+| number (paper) | computed | match |
+|---|---|---|
+| LISA solitons resolved from M_Lz ~ 4e5, 4e5, 2e6, 7e7 | 4.0e5, 4.0e5, 2.3e6, 7.2e7 | True |
+| LIGO 3 sigma from M200 ~ 3e6, 7e6, 1e8, 3e9 (1e-16..1e-19 eV) | 2.9e6, 7.1e6, 1.2e8, 2.7e9 (crossing interpolated between grid nodes, first detected nodes 3.2e6, 1.0e7, 1.8e8, 3.2e9) | True |
+| peaks at (1.6-4.6)e3 | 1596, 3254, 4549 | False (4549 rounds to 4.5e3) |
+| levels off at ~1.3e3 | 1.27e3, 1.28e3, 1.27e3 | True |
+| heaviest halos b_max ~ 2.0-2.4 xi_0 | 2.02, 2.02, 2.39 | True |
+| 1e-20 eV: only 3e10 halos, within 0.3 xi_0 | only 3.2e10, b_max 0.33 | True |
+| 1e-15 eV: only above 3e9 | from 3.2e9 | True |
+| 1e-15 eV: inside b = xi_0 | b_max 0.58, 0.74, 0.83, 1.55, 1.82 (3.2e9..3.2e10) | False |
+| none at 1e-14 eV | largest Delta chi^2 1.2 | True |
+| LISA detected from 3e7 (1e-19) and 6e8 (1e-20) | 3.2e7, 5.6e8 | True |
+| LISA b_max ~ 9-10 xi_0 | 11.0 (1e-19, beyond-grid file), 8.8 (1e-20), M200 <= 3.2e10 | True (within a unit) |
+
+Scripts of this group (Paper II, SIDM numbers in the text):
+
+- `paper/paper2/numbers_sidm_cis.py`
+- `paper/paper2/numbers_sidm_collapse.py`
+- `paper/paper2/numbers_sidm_population.py`
+
+Each prints the computed values next to the paper's, one "matches paper: True/False" line per number and
+"all match paper: True/False" at the end. Run from the repository root with `PYTHONPATH=src`.
+
+### Numbers in the text: cored SIDM from the CIS lens (Paper II, Section sec:sidm)
+
+```bash
+python paper/paper2/numbers_sidm_cis.py        # about 10 s
+```
+
+Prints the coefficient of Eq. sidm_sigma (4.31e-6 cm^2/g, with the exponents 1/4, 7/4 and 3/2 checked numerically),
+<v> = 3.9 km/s at M_Lz = 100 Msun, the halo ages t_age = 8.4-9.9 Gyr at z_L = 0.05 and 2.8-3.6 Gyr at z_L = 1 for
+M200 = 1e6-1e10 Msun (`scripts/8_populations/halo_age.py`), and the CIS mass-scan limits with the lens redshift
+marginalized (Eq. pzL), sigma/m < 1.5e-6 cm^2/g at M_Lz = 100 Msun and 1.4e-8 at 1000 Msun, <v> = 4.0-7.1 km/s.
+The limit is the 95% quantile for a prior flat in sigma/m (samples weighted by x_c), as in the former notebook 04
+(commit 94f7f9c, cells 9, 11, 15), whose code is copied unchanged, including its random seed and its flat cosmology
+(H0 = 70, Om = 0.3, as `infer_with_fiona.dm_conversions`). Inputs: the shipped CIS posteriors
+`results/posteriors/fiona/CIS_glworia_repro_mlz{30,100,300,1000}_xc0.02_y0.3_*_0.npz`.
+
+Verification: all 8 numbers match. The four limits are identical to the old notebook output (1.8e-6, 1.5e-6, 8.5e-8,
+1.4e-8 at M_Lz = 30, 100, 300, 1000).
+
+### Numbers in the text: collapsed SIDM halos (Paper II, Sections mass_scans, sidm_collapse, Conclusions)
+
+```bash
+python paper/paper2/numbers_sidm_collapse.py   # about 30 s
+```
+
+Prints and checks:
+
+- R_E/r_s of the injected halos (0.0023 and 0.0064 at M_Lz = 100 for xi_core = 0 and 1) and the change of the
+  deflection within 3 R_E when kappa is scaled by 0.1-3 or c200 set to 10-60 (at most 0.7%),
+- the cusp mass fraction of the injected halos, f_central = M_central(<s)/M_TNFW(<r200), 4.2-11.0%,
+- the bGO versus FIONA b_max agreement on the overlap cells of `post_ext.py`,
+- the detectability numbers of Fig. sidm_collapse_detect_psdfix at b = xi_0 (halfway slice): uncollapsed LIGO
+  Delta chi^2 <= 1.4e-6, LIGO onsets 1.05e4 and 663 Msun (log-interpolated crossing of 16.3), plateau 182 and 174
+  (0.17 rho^2), LISA onsets 1.8e5-5.6e7 (xi_core = 1) and 5.6e5-3.2e8 (xi_core = 0) Msun (first detected grid node),
+  b_max 4.1-20 xi_0, sigma(xi_core) 0.074-0.21 at M200 = 5.6e7-1e9 for the 1e5 and 1e6 binaries,
+- the conditional lower bound sigma/m > 86-179 cm^2/g at <v> = 0.37-1.06 km/s (M_Lz = 30-1000, xi_core = 0 and 1).
+
+Inputs: `data/sidm_collapse/post_collapse_*.npz`, `data/paper/sidm_collapse_ext/post_collapse_*.npz`,
+`data/paper/sidm/collapse_lens_checks.npz` (4 kB), `data/paper/populations/halo_map.npz` and the shipped SIDM scan
+posteriors `results/posteriors/fiona/SIDM_glworia_repro_mlz{30,100,300,1000}_xi{0,1}_*_0.npz`.
+
+Upstream (scripts in `scripts/7_sidm_collapse/`, see its README):
+
+1. `lower_bound.py`, called by the numbers script (port of claude_scratch_tools/sidm_collapse_bounds/lower_bound.py,
+   same seed and draw order, output bit-identical to the original `lower_bound.npz`).
+2. `collapse_lens_checks.py` (about 5 min on a compute node), writes `data/paper/sidm/collapse_lens_checks.npz`.
+   Its kappa/c200 part is a port of claude_scratch_tools/sidm_collapse_inference/kc_sens.py.
+3. The detectability posts: `post_collapse.py` and `post_ext.py` (unchanged, shipped outputs).
+
+Verification: 13 of 14 checks match. bGO versus FIONA b_max: see the mismatch list below.
+
+### Numbers in the text: SIDM population checks (Paper II, Sections sidm_collapse and Discussion)
+
+```bash
+python paper/paper2/numbers_sidm_population.py   # about 1.5 min: srun -p test -c 2 --mem=8G -t 30 ...
+```
+
+Prints and checks: 273 GWTC binary black holes (p_astro > 0.5), 46.4 and 750.1 detected per year for O4 and A+
+(`populations.py`), the mean tau per LISA event at sigma/m = 1e2 (0.0011-0.021 for xi_core = 0, 0.0095-0.26 for
+xi_core = 1), the leave-one-out interpolation error of `pop_rate.event_tau`, the bootstrap of the drawn LISA events
+(limits change by at most 5.6%), the M200 cut at 1e10 Msun (limits weaker by 1.19-1.41, <v> = 24-35 km/s), the share
+of tau from cells at the b = 20 xi_0 cap (up to 16.7%, Q3_d with xi_core = 1), the mass ratio q = 0.3 (sum of b_max^2
+changes by 5.8% for LISA, 0% for LIGO), and the popIII events below the grid (19.0% of the events, at most 4.1% of
+N_lens).
+
+Inputs (data/paper/sidm/, 10.9 MB in all):
+
+- `pop_rate_grid_{LIGO,LISA}_xi{0,1}.npz` (2.3-3.0 MB each): the full tau grids of `pop_rate.py`, the paper's runs.
+  The per-population fields of the same runs are the shipped `data/paper/populations/pop_rate_*.npz` (checked equal).
+- `pop_rate_mcut1e10_LISA.npz` (22 kB): limits of `pop_rate.py` with `M_TAU_MAX=1e10`.
+- `pop_cap_share_LISA.npz` (9 kB): `pop_cap_share.py`.
+- `q{1,0.3}_{LISA_M1e+06_z3,LIGO_M60_z0.5}_xi0_z4.npz` (16 kB each): `bgo_pop_q.py`.
+- and from data/paper/populations/: the GWTC snapshot, `rho_max_{o4,aplus}.npz`, the LISA catalogs, the slim
+  `pop_rate_LISA_xi{0,1}.npz` and `bgo_pop.tar.gz` (read in place for the q = 1 comparison).
+
+Upstream: the commands in `scripts/8_populations/README.md` (section "Population checks quoted in Paper II"). The
+shipped files were made from the paper's pop_rate.py outputs of 2026-12-05/06 with `slim_pop_checks.py`
+(`POP_OUT_DIR` pointing at them) and `pop_cap_share.py` on the shipped grids. `bgo_pop_q.py` outputs are the original
+check runs (2026-12-05), not rerun (one compute-node job each).
+
+Verification: 11 of 12 checks match. Interpolation accuracy: see the mismatch list below.
+
+### Mismatches and soft flags (no tex was edited)
+
+- bGO agrees with FIONA "to within 4% in b_max" (Sec. sidm_collapse): with the shipped (post-PSD-fix) files the
+  largest difference over the overlap cells is 9.2% (SMBHB_1e4, xi_core = 0, and 5.1% for xi_core = 1, with medians <= 1.7%).
+  At the halfway slice used by the figure it is at most 3.3%. The 4% came from the post_ext logs of 2026-11-29
+  (max 3.7%), before the LISA PSD fix.
+- Interpolation "accurate to 5% between grid points": the leave-one-out test (twice the grid spacing, an upper bound)
+  gives at most 5% along z_S at every node except the LISA z_S = 3 node (14-15%), and along ln M_tot,z at most 1%
+  (LIGO) but up to 30% for LISA (medians 4-6% at the 1e6 and 1e7 nodes). The 5% holds for LIGO and most of the LISA
+  z_S axis, not for the LISA mass axis at doubled spacing.
+- Detection onsets: the LIGO values (1e4, 7e2) are interpolated crossings between grid nodes (first detected nodes
+  1.8e4 and 1.0e3), while the LISA ranges (2e5-6e7, 6e5-3e8) are first detected grid nodes (interpolated crossings
+  1.0e5-5.0e7 and 3.7e5-2.5e8). Each matches under its own convention.
+- R_E/r_s ~ 0.002-0.006 matches the M_Lz = 100 halos (0.0023, 0.0064). Over the whole scan, M_Lz = 3-1000, it is
+  0.0014-0.0087.
+- Cusp 4-11%: holds for the injected halos (4.2-11.0%). Over all halos of the detectability scan f_central spans
+  4.1-30.7% (higher concentrations at low M200 and xi_core = 1).
+- t_age ~ 9 and 3 Gyr are within the computed 8.4-9.9 and 2.8-3.6 Gyr (mass dependent).
+- The CIS limits use the flat H0 = 70, Om = 0.3 cosmology of dm_conversions, while the paper states Planck18
+  throughout (Sec. sources). The script reproduces the quoted values with the code that made them.
+
+Scripts of this group: `paper/paper2/numbers_pbh.py` (upstream: `scripts/10_pbh_population/pbh_tau_mean.py`, and a
+mean-tau1 printout added to `scripts/10_pbh_population/pbh_pop_bound.py`).
+
+### Numbers in the text: primordial black holes (Paper II, Section sec:pbh, with the PBH numbers of the Abstract, Discussion and Conclusions)
+
+```bash
+bash data/external_bounds/fetch_pbhconstraints.sh      # once, Carr et al. 2026 tables (not committed)
+python paper/paper2/numbers_pbh.py
+```
+
+Prints every PBH number of the paper next to the paper's value and checks each ("matches paper: True"), a few seconds:
+
+- z_S = 0.108, so M_PBH differs from M_Lz by less than 11%.
+- 2 sigma intervals of M_Lz of the PBH mass scan, [41-128] at 100 Msun and [723-1154] at 1000 Msun.
+- Delta chi^2 = 11.8 (3 sigma, two parameters) and ln 20 = 3.0.
+- Benchmark-like events, f_PBH < 0.04-0.14 for 1e4 events (see the note below).
+- Mean tau1 per GWTC event above 1e3 Msun (0.023, so about 40/f_PBH events for a detection), GWTC f_PBH < 1 from
+  178 Msun and < 0.5 above 1e3 Msun, O4 no bound (7.3), A+ f_PBH < 0.08.
+- LISA bounds over 1e6-1e10 Msun, 4.6e-3, 1.0e-3, 1.4e-4 (popIII, Q3_d, Q3_nod), mean tau1 per event at 1e6 Msun
+  3.2, 98, 45 (paper 3, 100, 45), popIII/Q3_nod = 33 (Discussion, about 30).
+- Q3_nod below all Carr et al. 2026 bounds at 1.3e5-4.2e6 and 4.2e8-4.2e9 Msun, by up to 8.1 and 3.7. The strongest
+  literature bound is rebuilt from the tables and checked identical to `pbh_pop_exact.npz['lit']`. The accretion and
+  Segue 1 tables end at 2e4 and 1e5 Msun.
+- The loudest LISA events detect a PBH out to y_max of 40-60 Einstein radii, and the loudest popIII events reach
+  f_PBH tau1 = 1.2 at the bound.
+
+Inputs (committed): `results/posteriors/fiona/PBH_glworia_repro_mlz{100,1000}_*_0.npz`, `data/pbh_detectability_LIGO.npz`
+(`scripts/1_fisher/pbh_detectability.py`), `data/paper/populations/pbh_pop_exact.npz`, and
+`data/paper/pbh/pbh_pop_tau_mean.npz` (8 kB). Plus the fetched `data/external_bounds/PBHconstraints/*.dat`.
+
+Upstream of `pbh_pop_tau_mean.npz` (the 8.6 MB `pbh_pop_bound.npz` is not shipped):
+
+```bash
+PBH_POP_DIR=data/paper/populations/pbh_dchi2_pop python scripts/10_pbh_population/pbh_pop_bound.py   # ~25 min, srun -p test
+python scripts/10_pbh_population/pbh_tau_mean.py       # -> data/paper/pbh/pbh_pop_tau_mean.npz
+```
+
+`pbh_pop_bound.py` now also prints the mean tau1 per event (at 1e3 and 1e6 Msun, and its range over 1e6-1e10 Msun).
+Its saved output is unchanged.
+
+Note on the benchmark bound. The 0.04-0.14 is the band of the earlier version of this paragraph, which calibrated the
+detection threshold on the PBH mass scan at y = 0.3, between Delta chi^2 = 5.6 (M_Lz = 10, not recovered) and 47
+(M_Lz = 30, recovered). The script reproduces it as the strongest bound of each band edge for M_PBH >= 100 Msun (0.036
+and 0.139). The current text uses Delta chi^2 = 11.8 for this bound too, which gives f_PBH < 0.055-0.059 (about 0.06),
+also printed.
+
+Verification: `pbh_pop_bound.py` rerun from the shipped grids reproduces the scratch `pbh_pop_bound.npz` used for the
+paper (see below), and `pbh_tau_mean.py` on it gives the shipped `pbh_pop_tau_mean.npz`. All 20 checks print
+"matches paper: True".

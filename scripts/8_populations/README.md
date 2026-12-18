@@ -18,6 +18,32 @@ LISA events lensed by ULA halos quoted in Paper II. Commands, inputs and checks 
 | `halo_grid.py`, `halo_map.py` | M_Lz of collapsed halos from an Einstein-radius table (`data/paper/populations/halo_map.npz`) |
 | `ula_lens.py` | ULA lens for `bgo_pop.py` with LENS=ula |
 | `pop_tau.py` | optical depth and N_lens for CDM (LENS=nfw) or ULA (LENS=ula) halo grids (no collapsed fraction), used for the Paper II ULA population numbers (`paper/paper2/numbers_ula_population.py`) |
+| `slim_pop_checks.py` | the full tau grids of pop_rate.py and the M_TAU_MAX = 1e10 limits, to `data/paper/sidm/` (for `paper/paper2/numbers_sidm_population.py`) |
+| `pop_cap_share.py` | share of tau from cells whose b_max reaches the b = 20 xi_0 cap, per LISA grid source and SNR, to `data/paper/sidm/` |
+| `bgo_pop_q.py` | bgo_pop.py with unequal masses (Q env), for the mass-ratio check (outputs shipped in `data/paper/sidm/q*.npz`) |
 
 Run them from the repository root with `PYTHONPATH=src`. Each script's docstring gives its inputs, outputs and
 environment variables.
+
+## Population checks quoted in Paper II
+
+`paper/paper2/numbers_sidm_population.py` prints the LIGO population sizes, the mean tau per LISA event and the
+robustness checks of the sigma/m limits from the files in `data/paper/sidm/`. They were made with
+
+```bash
+mkdir -p outputs/populations && tar xzf data/paper/populations/bgo_pop.tar.gz -C outputs/populations
+for X in 0 1; do
+  python scripts/8_populations/pop_rate.py LIGO $X --pop
+  python scripts/8_populations/pop_rate.py LISA $X --pop
+  M_TAU_MAX=1e10 OUT_TAG=_mcut1e10 python scripts/8_populations/pop_rate.py LISA $X --pop
+done
+python scripts/8_populations/slim_pop_checks.py
+python scripts/8_populations/pop_cap_share.py
+for Q in 1 0.3; do
+  Q=$Q python scripts/8_populations/bgo_pop_q.py LISA 1e6 3 0 4      # one compute node each, as slurm/bgo_pop.sh
+  Q=$Q python scripts/8_populations/bgo_pop_q.py LIGO 60 0.5 0 4
+done                                                                 # -> outputs/populations/bgo_pop_q/
+```
+
+Run pop_rate.py on a compute node. The shipped files are those of the paper's runs (2026-12-05
+and 2026-12-06).

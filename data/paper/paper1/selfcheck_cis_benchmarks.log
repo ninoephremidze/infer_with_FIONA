@@ -1,0 +1,22 @@
+# Start of the stdout of the four CIS benchmark runs of Paper I (Slurm jobs 51188811/17/19/21, 2026-10-08/09):
+# lines 1, 2 and 4 of each log and its last line, with the absolute run directory shortened to <runs>/.
+# job 51188811
+xc_fid=0.02  y_fid=0.3  m_lz_fid=100  grid_res=high  nlive=1000  m_lz_prior=[0.1,2000.0] (log-uniform)
+[F] table 201x201x8452, w in [0.0002, 253.7], GL v4, GO residual w_ref=1.0, switch bgo_switch_fine.npz (eps=0.001), time reference min_image, Fourier convention lal, cache key c4f4bf37e6578f25
+[F] self-check vs direct FIONA at M_Lz=100, x_c=0.02, y=0.3 (4017 bins, w <= 12.7): max |dF| / median |F| = 0.076% (4s)
+Done. Results in <runs>/CIS_glworia_repro_mlz100_xc0.02_y0.3_high_mlzprior0.1-2000.0_log-uniform_wtabv4lal_0
+# job 51188817
+xc_fid=0.2  y_fid=1.0  m_lz_fid=100  grid_res=high  nlive=1000  m_lz_prior=[0.1,2000.0] (log-uniform)
+[F] table 201x201x8452, w in [0.0002, 253.7], GL v4, GO residual w_ref=1.0, switch bgo_switch_fine.npz (eps=0.001), time reference min_image, Fourier convention lal, cache key c4f4bf37e6578f25
+[F] self-check vs direct FIONA at M_Lz=100, x_c=0.2, y=1 (4017 bins, w <= 12.7): max |dF| / median |F| = 0.059% (4s)
+Done. Results in <runs>/CIS_glworia_repro_mlz100_xc0.2_y1.0_high_mlzprior0.1-2000.0_log-uniform_wtabv4lal_0
+# job 51188819
+xc_fid=0.2  y_fid=2.0  m_lz_fid=100  grid_res=high  nlive=1000  m_lz_prior=[0.1,2000.0] (log-uniform)
+[F] table 201x201x8452, w in [0.0002, 253.7], GL v4, GO residual w_ref=1.0, switch bgo_switch_fine.npz (eps=0.001), time reference min_image, Fourier convention lal, cache key c4f4bf37e6578f25
+[F] self-check vs direct FIONA at M_Lz=100, x_c=0.2, y=2 (4017 bins, w <= 12.7): max |dF| / median |F| = 0.082% (4s)
+Done. Results in <runs>/CIS_glworia_repro_mlz100_xc0.2_y2.0_high_mlzprior0.1-2000.0_log-uniform_wtabv4lal_0
+# job 51188821
+xc_fid=0.2  y_fid=3.0  m_lz_fid=100  grid_res=high  nlive=1000  m_lz_prior=[0.1,2000.0] (log-uniform)
+[F] table 201x201x8452, w in [0.0002, 253.7], GL v4, GO residual w_ref=1.0, switch bgo_switch_fine.npz (eps=0.001), time reference min_image, Fourier convention lal, cache key c4f4bf37e6578f25
+[F] self-check vs direct FIONA at M_Lz=100, x_c=0.2, y=3 (4017 bins, w <= 12.7): max |dF| / median |F| = 0.112% (6s)
+Done. Results in <runs>/CIS_glworia_repro_mlz100_xc0.2_y3.0_high_mlzprior0.1-2000.0_log-uniform_wtabv4lal_0

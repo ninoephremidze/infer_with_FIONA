@@ -109,3 +109,17 @@ for N in BBH_30 SMBHB_1e4 SMBHB_1e5 SMBHB_1e6 SMBHB_1e7; do for X in 0 1; do
   LISA_RHO2_SCALE=0.8 python scripts/7_sidm_collapse/post_ext.py $N $X
 done; done
 ```
+
+## Numbers quoted in Paper II (paper/paper2/numbers_sidm_collapse.py)
+
+- `lower_bound.py`: the conditional lower bound on sigma/m if one LIGO lens is identified as a collapsed halo
+  (sigma/m >~ 90-180 cm^2/g at <v> ~ 0.4-1 km/s). It draws (z_L, c200 offset) for each posterior sample of the shipped
+  SIDM scan runs (M_Lz = 30-1000) with `scripts/8_populations/halo_grid.py` and `data/paper/populations/halo_map.npz`.
+  About 25 s. Bit-identical to the original run (claude_scratch_tools/sidm_collapse_bounds/lower_bound.npz).
+- `collapse_lens_checks.py`: R_E/r_s and the cusp mass fraction of the injected halos (M_Lz = 3-1000), and the
+  insensitivity of the Einstein-unit lens to the fixed kappa and c200. About 5 min, run on a compute node:
+
+```bash
+srun -p test -c 4 --mem=8G -t 30 python scripts/7_sidm_collapse/collapse_lens_checks.py   # -> data/paper/sidm/collapse_lens_checks.npz
+python paper/paper2/numbers_sidm_collapse.py
+```

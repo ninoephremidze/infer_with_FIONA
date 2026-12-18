@@ -11,6 +11,8 @@ Files:
 - `post_bext.py`: LISA 1e6+1e6, m_a = 1e-19 eV, b_max beyond the 10 xi_0 grid edge.
 - `fisher_soliton_lisa.py`: LISA Fisher grids for the soliton lens.
 - `rescale_fisher_grids.py`: legacy PSD rescale of Fisher grids made with the pre-fix `lisa_psd` (not needed now).
+- `ship_seedcheck.py`: ships the second-noise-realization run of the LIGO soliton inference (seed 5678).
+- `soliton_dominance.py`: soliton + NFW halos at the LIGO lens redshift, soliton share of the lens mass.
 
 Working directories: the scans write to `outputs/ula_detect/{raw,bgo,final}/` (override with `$ULA_DIR`) and
 `outputs/ula_lisa_fisher/` (`$ULA_FISHER_DIR`). Create the Slurm log folders first:
@@ -92,3 +94,36 @@ cp outputs/ula_lisa_fisher/fisher_soliton_LISA_mbbh*.npz data/paper/ula_lisa_fis
 The shipped grids were computed on 2026-11-30 with the pre-fix `lisa_psd` and rescaled exactly by
 `rescale_fisher_grids.py` (k = 20/3 x 4/5). A fresh run with the current code gives them directly: a one-point smoke run (`slurm/ula_lisa_fisher.sh 1e6 smoke`,
 M_Lz = 3.5e7, r_s = 0.5) matches the shipped 1e6 grid to 1e-6 in every sigma and exactly in the SNR (2405.2).
+
+## Numbers of the text (Paper II, Section sec:ula and the r_s posterior of Section sec:mass_scans)
+
+Printed with a check against the paper by `paper/paper2/numbers_ula_soliton.py` and
+`paper/paper2/numbers_ula_detect.py` (see `paper/README.md`). Two of their inputs come from here.
+
+Second noise realization ("a weaker maximum at r_s ~ 0.4, while the upper limit barely shifts"). The run
+`ULA_glworia_repro_mlz1000_rs0.5_..._seed5678_0` is the M_Lz = 1000, r_s = 0.5 soliton inference with the noise seed
+5678 (`run_inference_ula_pbh.py --seed 5678 --output-dir outputs/runs/ULA_noise_seed_check`, 47.9 h on 112 cores,
+finished 2026-11-09). Its final result.json is extracted with the `--ship` mode of
+`scripts/4_inference/extract_posteriors.py`:
+
+```bash
+python scripts/9_ula/ship_seedcheck.py      # -> results/posteriors/fiona/ULA_..._seed5678_0.npz (750 KB, 6658 samples)
+```
+
+Rerunning it gives a byte-identical file. The scratch copy (`claude_scratch_tools/soliton_nfw/inprogress_seedcheck/`)
+is a provisional checkpoint extract from 2026-11-08 (dlogz 4.2), not the final run, and is not used.
+
+Soliton dominance ("the envelope alone is always subcritical, with a mean convergence below 0.13 for M200 up to
+1e10 Msun, and ... the soliton accounts for 94-99% of the mass within the Einstein radius"):
+
+```bash
+srun -p test -c 2 --mem=4G -t 30 python scripts/9_ula/soliton_dominance.py   # -> data/paper/cdm_ula/soliton_dominance.json (27 KB), ~8 min
+```
+
+Port of the scratch `profile_scan.py` (Schive+14 core-halo relation, DJ19 concentration, M_vir grid 1e6-1e10 Msun,
+m_a = 1e-19-1e-15 eV), run once with the scan's central density (a^-1 comoving factor) and once with the physical
+one of the 2026-12-04 fix. Both give a soliton share of 94-99%. The envelope's largest mean convergence is 0.134 in
+both, reached at m_a = 1e-15 eV and M_vir = 1e10 (0.128 for m_a <= 3e-16 eV), so the text's "below 0.13" holds
+only after rounding. The ULANFW injection itself (m_a = 1.06e-17 eV, M200 = 3.5e8 Msun, soliton share 97.8%) is
+recomputed by `numbers_ula_soliton.py` with `infer_with_fiona.uldm_halo.halo_for_soliton`, the function the
+inference script uses.
